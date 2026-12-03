@@ -1,0 +1,48 @@
+enum MemberRole {
+  member,
+  admin;
+
+  static MemberRole fromApi(String value) {
+    return value == 'admin' ? MemberRole.admin : MemberRole.member;
+  }
+
+  String toApi() => name;
+}
+
+class Member {
+  const Member({
+    required this.id,
+    required this.name,
+    required this.email,
+    required this.role,
+    this.archived = false,
+    this.balanceCents = 0,
+  });
+
+  final String id;
+  final String name;
+  final String email;
+  final MemberRole role;
+  final bool archived;
+  final int balanceCents;
+
+  bool get isAdmin => role == MemberRole.admin;
+
+  Member copyWith({
+    String? id,
+    String? name,
+    String? email,
+    MemberRole? role,
+    bool? archived,
+    int? balanceCents,
+  }) {
+    return Member(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      email: email ?? this.email,
+      role: role ?? this.role,
+      archived: archived ?? this.archived,
+      balanceCents: balanceCents ?? this.balanceCents,
+    );
+  }
+}

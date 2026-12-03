@@ -1,0 +1,137 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../data/trektrack_repository.dart';
+import '../domain/member.dart';
+
+const String _themeModeStorageKey = 'trektrack_theme_mode';
+
+final sharedPreferencesProvider = Provider<SharedPreferences?>((ref) => null);
+
+final trekTrackRepositoryProvider = Provider<TrekTrackRepository>((ref) {
+  throw UnimplementedError('trekTrackRepositoryProvider must be overridden');
+});
+
+enum AuthStatus { loading, unauthenticated, authenticated }
+
+class AuthState {
+  const AuthState({
+    required this.status,
+    this.member,
+    this.error,
+    this.isSubmitting = false,
+  });
+
+  const AuthState.loading() : this(status: AuthStatus.loading);
+
+  const AuthState.unauthenticated({String? error, bool isSubmitting = false})
+      : this(
+          status: AuthStatus.unauthenticated,
+          error: error,
+          isSubmitting: isSubmitting,
+        );
+
+  const AuthState.authenticated(Member member)
+      : this(status: AuthStatus.authenticated, member: member);
+
+  final AuthStatus status;
+  final Member? member;
+  final String? error;
+  final bool isSubmitting;
+}
+
+class AuthController extends StateNotifier<AuthState> {
+  AuthController(this._repository) : super(const AuthState.loading()) {
+    restoreSession();
+  }
+
+  final TrekTrackRepository _repository;
+
+  Future<void> restoreSession() async {
+    try {
+      final member = await _repository.restoreSession();
+      if (!mounted) return;
+      if (member != null) {
+        state = AuthState.authenticated(member);
+      } else {
+        state = const AuthState.unauthenticated();
+      }
+    } catch (_) {
+      if (!mounted) return;
+      state = const AuthState.unauthenticated();
+    }
+  }
+
+  Future<void> signIn({
+    required String email,
+    required String password,
+  }) async {
+    state = const AuthState.unauthenticated(isSubmitting: true);
+    try {
+      final member = await _repository.signIn(
+        email: email.trim(),
+        password: password,
+      );
+      if (!mounted) return;
+      state = AuthState.authenticated(member);
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      state = AuthState.unauthenticated(error: e.message);
+    } catch (_) {
+      if (!mounted) return;
+      state = const AuthState.unauthenticated(
+        error: 'Inloggen mislukt. Probeer het opnieuw.',
+      );
+    }
+  }
+
+  Future<void> signOut() async {
+    await _repository.signOut();
+    if (!mounted) return;
+    state = const AuthState.unauthenticated();
+  }
+}
+
+final authStateProvider =
+    StateNotifierProvider<AuthController, AuthState>((ref) {
+  final repository = ref.watch(trekTrackRepositoryProvider);
+  return AuthController(repository);
+});
+
+final activeMembersProvider = FutureProvider<List<Member>>((ref) async {
+  final auth = ref.watch(authStateProvider);
+  if (auth.status != AuthStatus.authenticated) {
+    return const [];
+  }
+  final repository = ref.watch(trekTrackRepositoryProvider);
+  return repository.listActiveMembers();
+});
+
+class ThemeModeController extends StateNotifier<ThemeMode> {
+  ThemeModeController(this._prefs) : super(_loadInitial(_prefs));
+
+  final SharedPreferences? _prefs;
+
+  static ThemeMode _loadInitial(SharedPreferences? prefs) {
+    final saved = prefs?.getString(_themeModeStorageKey);
+    return switch (saved) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
+    };
+  }
+
+  Future<void> toggle(Brightness currentBrightness) async {
+    final next =
+        currentBrightness == Brightness.dark ? ThemeMode.light : ThemeMode.dark;
+    state = next;
+    await _prefs?.setString(_themeModeStorageKey, next.name);
+  }
+}
+
+final themeModeProvider =
+    StateNotifierProvider<ThemeModeController, ThemeMode>((ref) {
+  final prefs = ref.watch(sharedPreferencesProvider);
+  return ThemeModeController(prefs);
+});
