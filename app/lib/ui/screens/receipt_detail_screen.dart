@@ -328,8 +328,7 @@ class _ReceiptDetailScreenState extends ConsumerState<ReceiptDetailScreen> {
                       ),
                     ),
                     // Optional photo section
-                    if (receipt.photoUrl != null &&
-                        receipt.photoUrl!.isNotEmpty) ...[
+                    if (receipt.photoUrl.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       Card(
                         child: Padding(
@@ -348,7 +347,7 @@ class _ReceiptDetailScreenState extends ConsumerState<ReceiptDetailScreen> {
                                 key: const Key('receipt-detail-photo'),
                                 borderRadius: BorderRadius.circular(8),
                                 child: Image.network(
-                                  receipt.photoUrl!,
+                                  receipt.photoUrl,
                                   fit: BoxFit.contain,
                                   errorBuilder: (_, _, _) => Container(
                                     padding: const EdgeInsets.all(16),

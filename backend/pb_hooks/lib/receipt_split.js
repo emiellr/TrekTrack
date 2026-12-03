@@ -144,6 +144,10 @@ function calculateLunchShares(lunchCents, normalizedParticipants) {
     );
   }
 
+  if (lunchCents === 0) {
+    return [];
+  }
+
   const sharedPool = lunchCents - totalPersonalExtras;
   const count = sorted.length;
   const baseShare = Math.floor(sharedPool / count);
@@ -312,7 +316,28 @@ function validateAndPlanReceipt(app, body, authRecord, options) {
   };
 }
 
+function assertCanModifyReceipt(receiptRecord, authRecord, options) {
+  const opts = options || {};
+  const isAdmin = Boolean(
+    opts.isSuperuser || (authRecord && authRecord.getString("role") === "admin")
+  );
+  if (receiptRecord.getString("fruit_status") === "reimbursed" && !isAdmin) {
+    throw new ForbiddenError(
+      "Dit bonnetje is al vergoed en kan alleen door een beheerder worden gewijzigd."
+    );
+  }
+}
+
+function receiptPhotoUrl(record) {
+  const filename = record.getString("photo");
+  if (!filename) {
+    return "";
+  }
+  return `/api/files/receipts/${record.id}/${encodeURIComponent(filename)}`;
+}
+
 function serializeReceipt(record) {
+  const photo = record.getString("photo");
   return {
     id: record.id,
     date: record.getString("date"),
@@ -320,6 +345,8 @@ function serializeReceipt(record) {
     lunch_cents: record.getInt("lunch_cents"),
     fruit_cents: record.getInt("fruit_cents"),
     fruit_status: record.getString("fruit_status"),
+    photo: photo,
+    photo_url: receiptPhotoUrl(record),
     note: record.getString("note"),
     source: record.getString("source"),
     external_id: record.getString("external_id"),
@@ -360,6 +387,8 @@ module.exports = {
   assertActiveMember,
   normalizeAndValidateItems,
   validateAndPlanReceipt,
+  assertCanModifyReceipt,
+  receiptPhotoUrl,
   serializeReceipt,
   serializeParticipant,
   serializeItem,

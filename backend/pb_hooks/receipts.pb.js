@@ -283,6 +283,92 @@ routerAdd(
   $apis.requireAuth()
 );
 
+routerAdd(
+  "POST",
+  "/api/trektrack/receipts/{id}/photo",
+  (e) => {
+    const {
+      assertCanModifyReceipt,
+      serializeReceipt,
+    } = require(`${__hooks}/lib/receipt_split.js`);
+
+    const receiptId = e.request.pathValue("id");
+    let receiptRecord;
+    try {
+      receiptRecord = e.app.findRecordById("receipts", receiptId);
+    } catch (_) {
+      throw new NotFoundError("Bonnetje niet gevonden.");
+    }
+    if (!receiptRecord) {
+      throw new NotFoundError("Bonnetje niet gevonden.");
+    }
+
+    assertCanModifyReceipt(receiptRecord, e.auth, {
+      isSuperuser: e.hasSuperuserAuth(),
+    });
+
+    let files = [];
+    try {
+      files = e.findUploadedFiles("photo") || [];
+    } catch (_) {
+      files = [];
+    }
+    if (files.length === 0 || !files[0]) {
+      throw new BadRequestError("Voeg een foto toe om te uploaden.");
+    }
+
+    const authId = e.auth && !e.hasSuperuserAuth() ? e.auth.id : "";
+    receiptRecord.set("photo", files[0]);
+    if (authId) {
+      receiptRecord.set("updated_by", authId);
+    }
+    e.app.save(receiptRecord);
+
+    return e.json(200, {
+      receipt: serializeReceipt(receiptRecord),
+    });
+  },
+  $apis.requireAuth()
+);
+
+routerAdd(
+  "DELETE",
+  "/api/trektrack/receipts/{id}/photo",
+  (e) => {
+    const {
+      assertCanModifyReceipt,
+      serializeReceipt,
+    } = require(`${__hooks}/lib/receipt_split.js`);
+
+    const receiptId = e.request.pathValue("id");
+    let receiptRecord;
+    try {
+      receiptRecord = e.app.findRecordById("receipts", receiptId);
+    } catch (_) {
+      throw new NotFoundError("Bonnetje niet gevonden.");
+    }
+    if (!receiptRecord) {
+      throw new NotFoundError("Bonnetje niet gevonden.");
+    }
+
+    assertCanModifyReceipt(receiptRecord, e.auth, {
+      isSuperuser: e.hasSuperuserAuth(),
+    });
+
+    const authId = e.auth && !e.hasSuperuserAuth() ? e.auth.id : "";
+    receiptRecord.set("photo", "");
+    if (authId) {
+      receiptRecord.set("updated_by", authId);
+    }
+    e.app.save(receiptRecord);
+
+    return e.json(200, {
+      receipt: serializeReceipt(receiptRecord),
+    });
+  },
+  $apis.requireAuth()
+);
+
 // Guard direct collection writes on receipts, receipt_participants & receipt_items so invariants
 // cannot be bypassed outside the atomic /api/trektrack/receipts endpoint.
 onRecordCreateRequest((e) => {

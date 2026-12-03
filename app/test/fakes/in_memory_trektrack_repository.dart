@@ -23,12 +23,15 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
   final List<Member> _members;
   final Map<String, String> _passwordsByEmail;
   final List<Receipt> _receipts = [];
+  final Map<String, ReceiptPhoto> _photosByReceiptId = {};
   final StreamController<void> _balanceChangesController =
       StreamController<void>.broadcast();
   Member? _currentMember;
   int _nextReceiptSeq = 1;
 
   List<Receipt> get receipts => List.unmodifiable(_receipts);
+
+  ReceiptPhoto? photoFor(String receiptId) => _photosByReceiptId[receiptId];
 
   @override
   Member? get currentMember => _currentMember;
@@ -169,16 +172,18 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
       );
     }
 
-    final participants = <ReceiptParticipant>[
-      for (var i = 0; i < split.shares.length; i++)
-        ReceiptParticipant(
-          id: '${receiptId}_p$i',
-          receiptId: receiptId,
-          memberId: split.shares[i].memberId,
-          personalExtraCents: split.shares[i].personalExtraCents,
-          shareCents: split.shares[i].totalShareCents,
-        ),
-    ];
+    final participants = input.lunchCents > 0
+        ? <ReceiptParticipant>[
+            for (var i = 0; i < split.shares.length; i++)
+              ReceiptParticipant(
+                id: '${receiptId}_p$i',
+                receiptId: receiptId,
+                memberId: split.shares[i].memberId,
+                personalExtraCents: split.shares[i].personalExtraCents,
+                shareCents: split.shares[i].totalShareCents,
+              ),
+          ]
+        : const <ReceiptParticipant>[];
 
     // Apply Lunch Balance delta (+lunchCents for payer, -shareCents for participants; fruit excluded).
     _members[payerIndex] = _members[payerIndex].copyWith(
@@ -191,6 +196,14 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
       );
     }
 
+    final photoName = input.photo?.filename ?? '';
+    final photoUrl = photoName.isNotEmpty
+        ? '/api/files/receipts/$receiptId/${Uri.encodeComponent(photoName)}'
+        : '';
+    if (input.photo != null) {
+      _photosByReceiptId[receiptId] = input.photo!;
+    }
+
     final receipt = Receipt(
       id: receiptId,
       date: input.date,
@@ -198,6 +211,8 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
       lunchCents: input.lunchCents,
       fruitCents: input.fruitCents,
       fruitStatus: ReceiptFruitStatus.open,
+      photo: photoName,
+      photoUrl: photoUrl,
       note: input.note.trim(),
       source: input.source,
       externalId: externalId,
@@ -344,7 +359,7 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
     }
 
     final participants = <ReceiptParticipant>[];
-    if (sortedIds.isNotEmpty) {
+    if (input.lunchCents > 0 && sortedIds.isNotEmpty) {
       final sharedPool = input.lunchCents - totalPersonalExtras;
       final baseShare = sharedPool ~/ sortedIds.length;
       final remainder = sharedPool % sortedIds.length;
@@ -386,10 +401,11 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
       lunchCents: input.lunchCents,
       fruitCents: input.fruitCents,
       fruitStatus: nextFruitStatus,
+      photo: existing.photo,
+      photoUrl: existing.photoUrl,
       note: input.note.trim(),
       source: existing.source,
       externalId: existing.externalId,
-      photoUrl: existing.photoUrl,
       createdBy: existing.createdBy,
       updatedBy: _currentMember!.id,
       participants: participants,
@@ -427,10 +443,73 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
 
     _applyBalanceDelta(existing, sign: -1);
     _receipts.removeAt(existingIdx);
+    _photosByReceiptId.remove(id);
 
     if (!_balanceChangesController.isClosed) {
       _balanceChangesController.add(null);
     }
+  }
+
+  @override
+  Future<Receipt> uploadReceiptPhoto(
+    String receiptId,
+    ReceiptPhoto photo,
+  ) async {
+    if (_currentMember == null) {
+      throw const AuthException('Niet ingelogd.');
+    }
+    final idx = _receipts.indexWhere((r) => r.id == receiptId);
+    if (idx == -1) {
+      throw const ReceiptException('Bonnetje niet gevonden.');
+    }
+    final existing = _receipts[idx];
+    if (existing.fruitStatus == ReceiptFruitStatus.reimbursed &&
+        !_currentMember!.isAdmin) {
+      throw const ReceiptException(
+        'Dit bonnetje is al vergoed en kan alleen door een beheerder worden gewijzigd.',
+      );
+    }
+    _photosByReceiptId[receiptId] = photo;
+    final updated = existing.copyWith(
+      photo: photo.filename,
+      photoUrl:
+          '/api/files/receipts/$receiptId/${Uri.encodeComponent(photo.filename)}',
+      updatedBy: _currentMember!.id,
+    );
+    _receipts[idx] = updated;
+    if (!_balanceChangesController.isClosed) {
+      _balanceChangesController.add(null);
+    }
+    return updated;
+  }
+
+  @override
+  Future<Receipt> deleteReceiptPhoto(String receiptId) async {
+    if (_currentMember == null) {
+      throw const AuthException('Niet ingelogd.');
+    }
+    final idx = _receipts.indexWhere((r) => r.id == receiptId);
+    if (idx == -1) {
+      throw const ReceiptException('Bonnetje niet gevonden.');
+    }
+    final existing = _receipts[idx];
+    if (existing.fruitStatus == ReceiptFruitStatus.reimbursed &&
+        !_currentMember!.isAdmin) {
+      throw const ReceiptException(
+        'Dit bonnetje is al vergoed en kan alleen door een beheerder worden gewijzigd.',
+      );
+    }
+    _photosByReceiptId.remove(receiptId);
+    final updated = existing.copyWith(
+      photo: '',
+      photoUrl: '',
+      updatedBy: _currentMember!.id,
+    );
+    _receipts[idx] = updated;
+    if (!_balanceChangesController.isClosed) {
+      _balanceChangesController.add(null);
+    }
+    return updated;
   }
 
   void _applyBalanceDelta(Receipt receipt, {required int sign}) {

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 enum ReceiptFruitStatus {
   open,
   reimbursed;
@@ -109,6 +111,18 @@ class ReceiptParticipant {
   final int shareCents;
 }
 
+class ReceiptPhoto {
+  const ReceiptPhoto({
+    required this.filename,
+    required this.bytes,
+    required this.mimeType,
+  });
+
+  final String filename;
+  final Uint8List bytes;
+  final String mimeType;
+}
+
 class Receipt {
   const Receipt({
     required this.id,
@@ -119,8 +133,9 @@ class Receipt {
     required this.fruitStatus,
     required this.note,
     required this.source,
+    this.photo = '',
+    this.photoUrl = '',
     this.externalId = '',
-    this.photoUrl,
     this.createdBy = '',
     this.updatedBy = '',
     this.participants = const [],
@@ -133,14 +148,53 @@ class Receipt {
   final int lunchCents;
   final int fruitCents;
   final ReceiptFruitStatus fruitStatus;
+  final String photo;
+  final String photoUrl;
   final String note;
   final ReceiptSource source;
   final String externalId;
-  final String? photoUrl;
   final String createdBy;
   final String updatedBy;
   final List<ReceiptParticipant> participants;
   final List<ReceiptItem> items;
+
+  bool get hasPhoto => photo.isNotEmpty || photoUrl.isNotEmpty;
+
+  Receipt copyWith({
+    String? id,
+    DateTime? date,
+    String? payerId,
+    int? lunchCents,
+    int? fruitCents,
+    ReceiptFruitStatus? fruitStatus,
+    String? photo,
+    String? photoUrl,
+    String? note,
+    ReceiptSource? source,
+    String? externalId,
+    String? createdBy,
+    String? updatedBy,
+    List<ReceiptParticipant>? participants,
+    List<ReceiptItem>? items,
+  }) {
+    return Receipt(
+      id: id ?? this.id,
+      date: date ?? this.date,
+      payerId: payerId ?? this.payerId,
+      lunchCents: lunchCents ?? this.lunchCents,
+      fruitCents: fruitCents ?? this.fruitCents,
+      fruitStatus: fruitStatus ?? this.fruitStatus,
+      photo: photo ?? this.photo,
+      photoUrl: photoUrl ?? this.photoUrl,
+      note: note ?? this.note,
+      source: source ?? this.source,
+      externalId: externalId ?? this.externalId,
+      createdBy: createdBy ?? this.createdBy,
+      updatedBy: updatedBy ?? this.updatedBy,
+      participants: participants ?? this.participants,
+      items: items ?? this.items,
+    );
+  }
 }
 
 class CreateReceiptInput {
@@ -155,6 +209,7 @@ class CreateReceiptInput {
     this.items = const [],
     this.source = ReceiptSource.manual,
     this.externalId = '',
+    this.photo,
   });
 
   final DateTime date;
@@ -167,6 +222,7 @@ class CreateReceiptInput {
   final List<CreateReceiptItemInput> items;
   final ReceiptSource source;
   final String externalId;
+  final ReceiptPhoto? photo;
 }
 
 class LunchSplitShare {

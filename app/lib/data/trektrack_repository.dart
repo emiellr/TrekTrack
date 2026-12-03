@@ -40,6 +40,10 @@ abstract class TrekTrackRepository {
 
   Future<void> deleteReceipt(String id);
 
+  Future<Receipt> uploadReceiptPhoto(String receiptId, ReceiptPhoto photo);
+
+  Future<Receipt> deleteReceiptPhoto(String receiptId);
+
   /// Emits an event whenever backend changes affect member Lunch Balances
   /// (e.g. a Receipt is created, updated, or deleted).
   Stream<void> watchBalanceChanges();
