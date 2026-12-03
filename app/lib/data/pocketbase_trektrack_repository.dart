@@ -205,6 +205,112 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
   }
 
   @override
+  Future<List<Receipt>> listReceipts({
+    String? month,
+    String? payerId,
+  }) async {
+    final filters = <String>[];
+    if (month != null && month.isNotEmpty) {
+      final range = _monthFilterRange(month);
+      if (range != null) {
+        filters.add('date >= "${range.$1}" && date < "${range.$2}"');
+      }
+    }
+    if (payerId != null && payerId.isNotEmpty) {
+      final escaped = payerId.replaceAll('"', '');
+      filters.add('payer = "$escaped"');
+    }
+
+    final records = await _pb.collection('receipts').getFullList(
+          filter: filters.isEmpty ? '' : filters.join(' && '),
+          sort: '-date,-created',
+          expand: 'receipt_participants_via_receipt,receipt_items_via_receipt',
+        );
+    return records.map(_receiptFromRecord).toList();
+  }
+
+  @override
+  Future<Receipt?> getReceipt(String id) async {
+    try {
+      final record = await _pb.collection('receipts').getOne(
+            id,
+            expand: 'receipt_participants_via_receipt,receipt_items_via_receipt',
+          );
+      return _receiptFromRecord(record);
+    } on ClientException catch (e) {
+      if (e.statusCode == 404) {
+        return null;
+      }
+      rethrow;
+    }
+  }
+
+  @override
+  Future<Receipt> updateReceipt(String id, UpdateReceiptInput input) async {
+    try {
+      final body = <String, dynamic>{
+        'date': _formatApiDate(input.date),
+        'payer': input.payerId,
+        'lunch_cents': input.lunchCents,
+        'fruit_cents': input.fruitCents,
+        'note': input.note.trim(),
+        'participants': [
+          for (final memberId in input.participantIds)
+            {
+              'member': memberId,
+              'personal_extra_cents':
+                  input.personalExtrasByMemberId[memberId] ?? 0,
+            },
+        ],
+      };
+      if (input.fruitStatus != null) {
+        body['fruit_status'] = input.fruitStatus!.toApi();
+      }
+      if (input.items != null) {
+        body['items'] = [
+          for (final item in input.items!)
+            {
+              'name': item.name.trim(),
+              'amount_cents': item.amountCents,
+              'quantity': item.quantity,
+              'category': item.category.toApi(),
+              if (item.assignedToId != null && item.assignedToId!.isNotEmpty)
+                'assigned_to': item.assignedToId,
+            },
+        ];
+      }
+      final response = await _pb.send<Map<String, dynamic>>(
+        '/api/trektrack/receipts/$id',
+        method: 'PATCH',
+        body: body,
+      );
+      return _receiptFromApiPayload(response);
+    } on ClientException catch (e) {
+      final message = e.response['message'];
+      if (message is String && message.isNotEmpty) {
+        throw ReceiptException(message);
+      }
+      throw const ReceiptException('Bijwerken van bonnetje is mislukt.');
+    }
+  }
+
+  @override
+  Future<void> deleteReceipt(String id) async {
+    try {
+      await _pb.send<dynamic>(
+        '/api/trektrack/receipts/$id',
+        method: 'DELETE',
+      );
+    } on ClientException catch (e) {
+      final message = e.response['message'];
+      if (message is String && message.isNotEmpty) {
+        throw ReceiptException(message);
+      }
+      throw const ReceiptException('Verwijderen van bonnetje is mislukt.');
+    }
+  }
+
+  @override
   Future<Receipt> uploadReceiptPhoto(
     String receiptId,
     ReceiptPhoto photo,
@@ -470,6 +576,86 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
       externalId: receiptJson['external_id'] as String? ?? '',
       createdBy: receiptJson['created_by'] as String? ?? '',
       updatedBy: receiptJson['updated_by'] as String? ?? '',
+      participants: participants,
+      items: items,
+    );
+  }
+
+  (String, String)? _monthFilterRange(String month) {
+    final parts = month.split('-');
+    if (parts.length != 2) return null;
+    final year = int.tryParse(parts[0]);
+    final monthNum = int.tryParse(parts[1]);
+    if (year == null || monthNum == null || monthNum < 1 || monthNum > 12) {
+      return null;
+    }
+    final nextYear = monthNum == 12 ? year + 1 : year;
+    final nextMonth = monthNum == 12 ? 1 : monthNum + 1;
+    final start =
+        '${year.toString().padLeft(4, '0')}-${monthNum.toString().padLeft(2, '0')}-01 00:00:00';
+    final end =
+        '${nextYear.toString().padLeft(4, '0')}-${nextMonth.toString().padLeft(2, '0')}-01 00:00:00';
+    return (start, end);
+  }
+
+  Receipt _receiptFromRecord(RecordModel record) {
+    final expanded = record.get<List<RecordModel>>(
+      'expand.receipt_participants_via_receipt',
+      const [],
+    );
+    final participants = expanded
+        .map(
+          (p) => ReceiptParticipant(
+            id: p.id,
+            receiptId: p.getStringValue('receipt'),
+            memberId: p.getStringValue('member'),
+            personalExtraCents: p.getIntValue('personal_extra_cents'),
+            shareCents: p.getIntValue('share_cents'),
+          ),
+        )
+        .toList();
+
+    final expandedItems = record.get<List<RecordModel>>(
+      'expand.receipt_items_via_receipt',
+      const [],
+    );
+    final items = expandedItems.map((item) {
+      final assigned = item.getStringValue('assigned_to').trim();
+      return ReceiptItem(
+        id: item.id,
+        receiptId: item.getStringValue('receipt'),
+        name: item.getStringValue('name'),
+        amountCents: item.getIntValue('amount_cents'),
+        quantity: item.getIntValue('quantity'),
+        category: ReceiptItemCategory.fromApi(item.getStringValue('category')),
+        assignedToId: assigned.isEmpty ? null : assigned,
+      );
+    }).toList();
+
+    final dateRaw = record.getStringValue('date');
+    final parsedDate = DateTime.tryParse(dateRaw) ?? DateTime.now();
+
+    final photoName = record.getStringValue('photo');
+    final photoUrl = photoName.isNotEmpty
+        ? _pb.files.getURL(record, photoName).toString()
+        : '';
+
+    return Receipt(
+      id: record.id,
+      date: parsedDate,
+      payerId: record.getStringValue('payer'),
+      lunchCents: record.getIntValue('lunch_cents'),
+      fruitCents: record.getIntValue('fruit_cents'),
+      fruitStatus: ReceiptFruitStatus.fromApi(
+        record.getStringValue('fruit_status'),
+      ),
+      photo: photoName,
+      photoUrl: photoUrl,
+      note: record.getStringValue('note'),
+      source: ReceiptSource.fromApi(record.getStringValue('source')),
+      externalId: record.getStringValue('external_id'),
+      createdBy: record.getStringValue('created_by'),
+      updatedBy: record.getStringValue('updated_by'),
       participants: participants,
       items: items,
     );

@@ -158,7 +158,7 @@ class Receipt {
   final List<ReceiptParticipant> participants;
   final List<ReceiptItem> items;
 
-  bool get hasPhoto => photo.isNotEmpty;
+  bool get hasPhoto => photo.isNotEmpty || photoUrl.isNotEmpty;
 
   Receipt copyWith({
     String? id,
@@ -346,6 +346,30 @@ LunchSplitPreview calculateLunchSplit({
     sharedPoolCents: sharedPool,
     shares: shares,
   );
+}
+
+class UpdateReceiptInput {
+  const UpdateReceiptInput({
+    required this.date,
+    required this.payerId,
+    required this.participantIds,
+    this.personalExtrasByMemberId = const {},
+    this.items,
+    required this.lunchCents,
+    this.fruitCents = 0,
+    this.fruitStatus,
+    this.note = '',
+  });
+
+  final DateTime date;
+  final String payerId;
+  final List<String> participantIds;
+  final Map<String, int> personalExtrasByMemberId;
+  final List<CreateReceiptItemInput>? items;
+  final int lunchCents;
+  final int fruitCents;
+  final ReceiptFruitStatus? fruitStatus;
+  final String note;
 }
 
 /// Optional pre-fill values passed when opening `/bonnetje/nieuw`

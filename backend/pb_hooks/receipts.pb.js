@@ -79,6 +79,211 @@ routerAdd(
 );
 
 routerAdd(
+  "PATCH",
+  "/api/trektrack/receipts/{id}",
+  (e) => {
+    const {
+      validateAndPlanReceipt,
+      serializeReceipt,
+      serializeParticipant,
+      serializeItem,
+    } = require(`${__hooks}/lib/receipt_split.js`);
+
+    const receiptId = e.request.pathValue("id");
+    const info = e.requestInfo();
+    const body = info.body || {};
+
+    let updatedReceipt = null;
+    const updatedParticipants = [];
+    const updatedItems = [];
+
+    e.app.runInTransaction((txApp) => {
+      let existingReceipt;
+      try {
+        existingReceipt = txApp.findRecordById("receipts", receiptId);
+      } catch (_) {
+        throw new NotFoundError("Bonnetje niet gevonden.");
+      }
+      if (!existingReceipt) {
+        throw new NotFoundError("Bonnetje niet gevonden.");
+      }
+
+      const isAdmin = Boolean(
+        e.hasSuperuserAuth() || (e.auth && e.auth.getString("role") === "admin")
+      );
+      const currentFruitStatus = existingReceipt.getString("fruit_status");
+
+      if (currentFruitStatus === "reimbursed" && !isAdmin) {
+        throw new ForbiddenError(
+          "Dit bonnetje is vergrendeld omdat de fruitvergoeding al is vergoed. Alleen een beheerder kan het wijzigen."
+        );
+      }
+
+      const existingParticipants = txApp.findRecordsByFilter(
+        "receipt_participants",
+        "receipt = {:receipt}",
+        "",
+        0,
+        0,
+        { receipt: existingReceipt.id }
+      );
+      const existingItems = txApp.findRecordsByFilter(
+        "receipt_items",
+        "receipt = {:receipt}",
+        "",
+        0,
+        0,
+        { receipt: existingReceipt.id }
+      );
+
+      const allowedArchivedMemberIds = new Set();
+      allowedArchivedMemberIds.add(existingReceipt.getString("payer"));
+      for (const p of existingParticipants) {
+        allowedArchivedMemberIds.add(p.getString("member"));
+      }
+
+      const replaceItems = body.items !== undefined;
+      const mergedBody = {
+        date: body.date !== undefined ? body.date : existingReceipt.getString("date"),
+        payer: body.payer !== undefined ? body.payer : existingReceipt.getString("payer"),
+        lunch_cents:
+          body.lunch_cents !== undefined
+            ? body.lunch_cents
+            : existingReceipt.getInt("lunch_cents"),
+        fruit_cents:
+          body.fruit_cents !== undefined
+            ? body.fruit_cents
+            : existingReceipt.getInt("fruit_cents"),
+        fruit_status:
+          body.fruit_status !== undefined ? body.fruit_status : currentFruitStatus,
+        note: body.note !== undefined ? body.note : existingReceipt.getString("note"),
+        source: body.source !== undefined ? body.source : existingReceipt.getString("source"),
+        external_id:
+          body.external_id !== undefined
+            ? body.external_id
+            : existingReceipt.getString("external_id"),
+        participants:
+          body.participants !== undefined
+            ? body.participants
+            : existingParticipants.map((p) => ({
+                member: p.getString("member"),
+                personal_extra_cents: p.getInt("personal_extra_cents"),
+              })),
+        personal_extras: body.personal_extras,
+        items: replaceItems ? body.items : [],
+      };
+
+      const plan = validateAndPlanReceipt(txApp, mergedBody, e.auth, {
+        isSuperuser: e.hasSuperuserAuth(),
+        allowedArchivedMemberIds,
+        excludeReceiptId: existingReceipt.id,
+      });
+
+      if (plan.fruit_status !== currentFruitStatus && !isAdmin) {
+        throw new ForbiddenError("Alleen beheerders kunnen de fruitstatus wijzigen.");
+      }
+
+      const authId = e.auth && !e.hasSuperuserAuth() ? e.auth.id : "";
+
+      existingReceipt.set("date", plan.date);
+      existingReceipt.set("payer", plan.payer);
+      existingReceipt.set("lunch_cents", plan.lunch_cents);
+      existingReceipt.set("fruit_cents", plan.fruit_cents);
+      existingReceipt.set("fruit_status", plan.fruit_status);
+      existingReceipt.set("note", plan.note);
+      existingReceipt.set("source", plan.source);
+      existingReceipt.set("external_id", plan.external_id);
+      if (authId) {
+        existingReceipt.set("updated_by", authId);
+      }
+      txApp.save(existingReceipt);
+      updatedReceipt = existingReceipt;
+
+      // Replace receipt_participants atomically
+      for (const oldParticipant of existingParticipants) {
+        txApp.delete(oldParticipant);
+      }
+
+      const participantsCollection = txApp.findCollectionByNameOrId("receipt_participants");
+      for (const share of plan.participants) {
+        const participantRecord = new Record(participantsCollection, {
+          receipt: existingReceipt.id,
+          member: share.member,
+          personal_extra_cents: share.personal_extra_cents,
+          share_cents: share.share_cents,
+        });
+        txApp.save(participantRecord);
+        updatedParticipants.push(participantRecord);
+      }
+
+      if (replaceItems) {
+        for (const oldItem of existingItems) {
+          txApp.delete(oldItem);
+        }
+        const itemsCollection = txApp.findCollectionByNameOrId("receipt_items");
+        for (const item of plan.items) {
+          const itemRecord = new Record(itemsCollection, {
+            receipt: existingReceipt.id,
+            name: item.name,
+            amount_cents: item.amount_cents,
+            quantity: item.quantity,
+            category: item.category,
+            assigned_to: item.assigned_to,
+          });
+          txApp.save(itemRecord);
+          updatedItems.push(itemRecord);
+        }
+      } else {
+        for (const existingItem of existingItems) {
+          updatedItems.push(existingItem);
+        }
+      }
+    });
+
+    return e.json(200, {
+      receipt: serializeReceipt(updatedReceipt),
+      participants: updatedParticipants.map(serializeParticipant),
+      items: updatedItems.map(serializeItem),
+    });
+  },
+  $apis.requireAuth()
+);
+
+routerAdd(
+  "DELETE",
+  "/api/trektrack/receipts/{id}",
+  (e) => {
+    const receiptId = e.request.pathValue("id");
+
+    e.app.runInTransaction((txApp) => {
+      let existingReceipt;
+      try {
+        existingReceipt = txApp.findRecordById("receipts", receiptId);
+      } catch (_) {
+        throw new NotFoundError("Bonnetje niet gevonden.");
+      }
+      if (!existingReceipt) {
+        throw new NotFoundError("Bonnetje niet gevonden.");
+      }
+
+      const isAdmin = Boolean(
+        e.hasSuperuserAuth() || (e.auth && e.auth.getString("role") === "admin")
+      );
+      if (existingReceipt.getString("fruit_status") === "reimbursed" && !isAdmin) {
+        throw new ForbiddenError(
+          "Dit bonnetje is vergrendeld omdat de fruitvergoeding al is vergoed. Alleen een beheerder kan het verwijderen."
+        );
+      }
+
+      txApp.delete(existingReceipt);
+    });
+
+    return e.noContent(204);
+  },
+  $apis.requireAuth()
+);
+
+routerAdd(
   "POST",
   "/api/trektrack/receipts/{id}/photo",
   (e) => {
