@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/currency.dart';
 import '../../domain/member.dart';
 import '../../domain/receipt.dart';
+import '../../domain/settlement.dart';
 import '../../state/providers.dart';
+import '../widgets/settlements_list_section.dart';
 
 const List<String> _dutchMonthNames = [
   'januari',
@@ -54,6 +56,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final receiptsAsync = ref.watch(receiptsProvider);
+    final settlementsAsync = ref.watch(settlementsProvider);
     final membersAsync = ref.watch(allMembersProvider);
     final theme = Theme.of(context);
 
@@ -61,6 +64,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final membersById = <String, Member>{
       for (final m in members) m.id: m,
     };
+    final allSettlements =
+        settlementsAsync.valueOrNull ?? const <Settlement>[];
 
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
@@ -72,8 +77,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(receiptsProvider);
+          ref.invalidate(settlementsProvider);
           ref.invalidate(allMembersProvider);
-          await ref.read(receiptsProvider.future);
+          await Future.wait([
+            ref.read(receiptsProvider.future),
+            ref.read(settlementsProvider.future),
+            ref.read(allMembersProvider.future),
+          ]);
         },
         child: receiptsAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
@@ -88,15 +98,19 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               ),
               const SizedBox(height: 12),
               FilledButton.tonal(
-                onPressed: () => ref.invalidate(receiptsProvider),
+                onPressed: () {
+                  ref.invalidate(receiptsProvider);
+                  ref.invalidate(settlementsProvider);
+                  ref.invalidate(allMembersProvider);
+                },
                 child: const Text('Opnieuw proberen'),
               ),
             ],
           ),
           data: (allReceipts) {
-            // Available months sorted newest-first
             final availableMonths = <String>{
               for (final r in allReceipts) _monthKey(r.date),
+              for (final s in allSettlements) _monthKey(s.date),
             }.toList()
               ..sort((a, b) => b.compareTo(a));
 
@@ -113,11 +127,21 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 ? _selectedPayerId
                 : null;
 
-            final filtered = allReceipts.where((r) {
+            final filteredReceipts = allReceipts.where((r) {
               if (activeMonth != null && _monthKey(r.date) != activeMonth) {
                 return false;
               }
               if (activePayerId != null && r.payerId != activePayerId) {
+                return false;
+              }
+              return true;
+            }).toList();
+
+            final filteredSettlements = allSettlements.where((s) {
+              if (activeMonth != null && _monthKey(s.date) != activeMonth) {
+                return false;
+              }
+              if (activePayerId != null && s.memberId != activePayerId) {
                 return false;
               }
               return true;
@@ -221,33 +245,51 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   ],
                 ),
                 const SizedBox(height: 16),
-                if (allReceipts.isEmpty)
+                if (allReceipts.isEmpty && allSettlements.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 48),
                     child: Center(
                       child: Text('Nog geen bonnetjes vastgelegd.'),
                     ),
                   )
-                else if (filtered.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 48),
-                    child: Center(
-                      child: Text('Geen bonnetjes gevonden voor deze filters.'),
+                else ...[
+                  if (allReceipts.isNotEmpty) ...[
+                    if (filteredReceipts.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 24),
+                        child: Center(
+                          child: Text(
+                            'Geen bonnetjes gevonden voor deze filters.',
+                          ),
+                        ),
+                      )
+                    else
+                      for (final receipt in filteredReceipts)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: _ReceiptHistoryCard(
+                            receipt: receipt,
+                            payerName:
+                                membersById[receipt.payerId]?.name ?? 'Onbekend',
+                            formattedDate: _nlDateFormat.format(receipt.date),
+                            onTap: () =>
+                                context.push('/geschiedenis/${receipt.id}'),
+                          ),
+                        ),
+                  ],
+                  if (filteredSettlements.isNotEmpty) ...[
+                    if (allReceipts.isNotEmpty) const SizedBox(height: 16),
+                    Text(
+                      'Verrekeningen',
+                      style: theme.textTheme.titleLarge,
                     ),
-                  )
-                else
-                  for (final receipt in filtered)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _ReceiptHistoryCard(
-                        receipt: receipt,
-                        payerName:
-                            membersById[receipt.payerId]?.name ?? 'Onbekend',
-                        formattedDate: _nlDateFormat.format(receipt.date),
-                        onTap: () =>
-                            context.push('/geschiedenis/${receipt.id}'),
-                      ),
+                    const SizedBox(height: 8),
+                    SettlementsListSection(
+                      settlements: filteredSettlements,
+                      membersById: membersById,
                     ),
+                  ],
+                ],
               ],
             );
           },

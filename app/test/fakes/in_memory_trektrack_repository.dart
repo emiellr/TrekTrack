@@ -3,15 +3,18 @@ import 'dart:async';
 import 'package:trektrack/data/trektrack_repository.dart';
 import 'package:trektrack/domain/member.dart';
 import 'package:trektrack/domain/receipt.dart';
+import 'package:trektrack/domain/settlement.dart';
 
 class InMemoryTrekTrackRepository implements TrekTrackRepository {
   InMemoryTrekTrackRepository({
     List<Member> members = const [],
     Map<String, String> passwordsByEmail = const {},
+    List<Settlement> settlements = const [],
     Member? initialSession,
     List<Receipt> initialReceipts = const [],
   })  : _members = List<Member>.from(members),
         _passwordsByEmail = Map<String, String>.from(passwordsByEmail),
+        _settlements = List<Settlement>.from(settlements),
         _currentMember = initialSession {
     for (final r in initialReceipts) {
       _receipts.add(r);
@@ -24,12 +27,22 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
   final Map<String, String> _passwordsByEmail;
   final List<Receipt> _receipts = [];
   final Map<String, ReceiptPhoto> _photosByReceiptId = {};
+  final List<Settlement> _settlements;
   final StreamController<void> _balanceChangesController =
       StreamController<void>.broadcast();
   Member? _currentMember;
   int _nextReceiptSeq = 1;
+  int _nextMemberSeq = 100;
+  int _nextSettlementSeq = 1;
 
   List<Receipt> get receipts => List.unmodifiable(_receipts);
+  List<Settlement> get settlements => List.unmodifiable(_settlements);
+
+  void _emitChange() {
+    if (!_balanceChangesController.isClosed) {
+      _balanceChangesController.add(null);
+    }
+  }
 
   ReceiptPhoto? photoFor(String receiptId) => _photosByReceiptId[receiptId];
 
@@ -87,8 +100,79 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
       throw const AuthException('Niet ingelogd.');
     }
     final all = List<Member>.from(_members)
-      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      ..sort((a, b) {
+        if (a.archived != b.archived) return a.archived ? 1 : -1;
+        final nameCmp = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        return nameCmp != 0 ? nameCmp : a.id.compareTo(b.id);
+      });
     return all;
+  }
+
+  @override
+  Future<Member> createMember(CreateMemberInput input) async {
+    if (_currentMember == null || !_currentMember!.isAdmin) {
+      throw const MemberException(
+        'Alleen beheerders kunnen leden aanmaken.',
+      );
+    }
+    final name = input.name.trim();
+    final email = input.email.trim().toLowerCase();
+    if (name.isEmpty) {
+      throw const MemberException('Naam is verplicht.');
+    }
+    if (email.isEmpty || !email.contains('@')) {
+      throw const MemberException('Vul een geldig e-mailadres in.');
+    }
+    if (input.password.length < 8) {
+      throw const MemberException(
+        'Wachtwoord moet minimaal 8 tekens bevatten.',
+      );
+    }
+    if (_members.any((m) => m.email.toLowerCase() == email)) {
+      throw const MemberException('Er bestaat al een lid met dit e-mailadres.');
+    }
+
+    final member = Member(
+      id: 'm${_nextMemberSeq++}',
+      name: name,
+      email: email,
+      role: input.role,
+      archived: false,
+      balanceCents: 0,
+    );
+    _members.add(member);
+    _passwordsByEmail[email] = input.password;
+    _emitChange();
+    return member;
+  }
+
+  @override
+  Future<Member> updateMember(
+    String memberId, {
+    MemberRole? role,
+    bool? archived,
+    String? name,
+  }) async {
+    if (_currentMember == null || !_currentMember!.isAdmin) {
+      throw const MemberException(
+        'Alleen beheerders kunnen rollen of archivering wijzigen.',
+      );
+    }
+    final idx = _members.indexWhere((m) => m.id == memberId);
+    if (idx == -1) {
+      throw const MemberException('Lid niet gevonden.');
+    }
+    final updated = _members[idx].copyWith(
+      role: role,
+      archived: archived,
+      name: name?.trim(),
+    );
+    _members[idx] = updated;
+    if (_currentMember?.id == memberId) {
+      _currentMember = updated;
+    }
+    _emitChange();
+    return updated;
   }
 
   @override
@@ -222,10 +306,7 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
       items: items,
     );
     _receipts.add(receipt);
-
-    if (!_balanceChangesController.isClosed) {
-      _balanceChangesController.add(null);
-    }
+    _emitChange();
 
     return receipt;
   }
@@ -528,6 +609,77 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
         );
       }
     }
+  }
+
+  @override
+  Future<List<Settlement>> listSettlements() async {
+    if (_currentMember == null) {
+      throw const AuthException('Niet ingelogd.');
+    }
+    final sorted = List<Settlement>.from(_settlements)
+      ..sort((a, b) {
+        final dateCmp = b.date.compareTo(a.date);
+        if (dateCmp != 0) return dateCmp;
+        final aCreated = a.created ?? a.date;
+        final bCreated = b.created ?? b.date;
+        return bCreated.compareTo(aCreated);
+      });
+    return sorted;
+  }
+
+  @override
+  Future<Settlement> createSettlement(CreateSettlementInput input) async {
+    if (_currentMember == null || !_currentMember!.isAdmin) {
+      throw const SettlementException(
+        'Alleen beheerders kunnen verrekeningen aanmaken.',
+      );
+    }
+    if (input.amountCents == 0) {
+      throw const SettlementException(
+        'Bedrag moet ongelijk aan € 0,00 zijn.',
+      );
+    }
+    final memberIdx = _members.indexWhere((m) => m.id == input.memberId);
+    if (memberIdx == -1) {
+      throw const SettlementException('Lid niet gevonden.');
+    }
+
+    final settlement = Settlement(
+      id: 's${_nextSettlementSeq++}',
+      memberId: input.memberId,
+      amountCents: input.amountCents,
+      date: input.date,
+      note: input.note.trim(),
+      createdBy: _currentMember!.id,
+      created: DateTime.now(),
+    );
+    _settlements.add(settlement);
+    _members[memberIdx] = _members[memberIdx].copyWith(
+      balanceCents: _members[memberIdx].balanceCents + input.amountCents,
+    );
+    _emitChange();
+    return settlement;
+  }
+
+  @override
+  Future<void> deleteSettlement(String settlementId) async {
+    if (_currentMember == null || !_currentMember!.isAdmin) {
+      throw const SettlementException(
+        'Alleen beheerders kunnen verrekeningen verwijderen.',
+      );
+    }
+    final idx = _settlements.indexWhere((s) => s.id == settlementId);
+    if (idx == -1) {
+      throw const SettlementException('Verrekening niet gevonden.');
+    }
+    final removed = _settlements.removeAt(idx);
+    final memberIdx = _members.indexWhere((m) => m.id == removed.memberId);
+    if (memberIdx != -1) {
+      _members[memberIdx] = _members[memberIdx].copyWith(
+        balanceCents: _members[memberIdx].balanceCents - removed.amountCents,
+      );
+    }
+    _emitChange();
   }
 
   @override

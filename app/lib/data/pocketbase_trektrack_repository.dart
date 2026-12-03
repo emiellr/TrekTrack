@@ -6,6 +6,7 @@ import 'package:pocketbase/pocketbase.dart';
 
 import '../domain/member.dart';
 import '../domain/receipt.dart';
+import '../domain/settlement.dart';
 import 'trektrack_repository.dart';
 
 class PocketBaseTrekTrackRepository implements TrekTrackRepository {
@@ -77,9 +78,62 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
   @override
   Future<List<Member>> listAllMembers() async {
     final records = await _pb.collection('member_balances').getFullList(
-          sort: 'name',
+          sort: 'archived,name',
         );
     return records.map(_memberFromRecord).toList();
+  }
+
+  @override
+  Future<Member> createMember(CreateMemberInput input) async {
+    try {
+      final record = await _pb.collection('users').create(
+            body: {
+              'name': input.name.trim(),
+              'email': input.email.trim(),
+              'emailVisibility': true,
+              'password': input.password,
+              'passwordConfirm': input.password,
+              'role': input.role.toApi(),
+              'archived': false,
+            },
+          );
+      return _memberFromRecord(record);
+    } on ClientException catch (e) {
+      throw MemberException(
+        _extractClientError(
+          e,
+          fallback: 'Aanmaken van lid is mislukt.',
+        ),
+      );
+    }
+  }
+
+  @override
+  Future<Member> updateMember(
+    String memberId, {
+    MemberRole? role,
+    bool? archived,
+    String? name,
+  }) async {
+    final body = <String, dynamic>{};
+    if (role != null) body['role'] = role.toApi();
+    if (archived != null) body['archived'] = archived;
+    if (name != null) body['name'] = name.trim();
+
+    try {
+      final record = await _pb.collection('users').update(
+            memberId,
+            body: body,
+          );
+      return _memberFromRecord(record);
+    } on ClientException catch (e) {
+      throw MemberException(
+        _extractClientError(
+          e,
+          fallback: 'Bijwerken van lid is mislukt.',
+        ),
+      );
+    }
   }
 
   @override
@@ -276,11 +330,12 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
       );
       return _receiptFromApiPayload(response);
     } on ClientException catch (e) {
-      final message = e.response['message'];
-      if (message is String && message.isNotEmpty) {
-        throw ReceiptException(message);
-      }
-      throw const ReceiptException('Uploaden van bonnetjefoto is mislukt.');
+      throw ReceiptException(
+        _extractClientError(
+          e,
+          fallback: 'Uploaden van bonnetjefoto is mislukt.',
+        ),
+      );
     }
   }
 
@@ -293,11 +348,12 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
       );
       return _receiptFromApiPayload(response);
     } on ClientException catch (e) {
-      final message = e.response['message'];
-      if (message is String && message.isNotEmpty) {
-        throw ReceiptException(message);
-      }
-      throw const ReceiptException('Verwijderen van bonnetjefoto is mislukt.');
+      throw ReceiptException(
+        _extractClientError(
+          e,
+          fallback: 'Verwijderen van bonnetjefoto is mislukt.',
+        ),
+      );
     }
   }
 
@@ -310,33 +366,83 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
   }
 
   @override
+  Future<List<Settlement>> listSettlements() async {
+    final records = await _pb.collection('settlements').getFullList(
+          sort: '-date,-created',
+        );
+    return records.map(_settlementFromRecord).toList();
+  }
+
+  @override
+  Future<Settlement> createSettlement(CreateSettlementInput input) async {
+    try {
+      final record = await _pb.collection('settlements').create(
+            body: {
+              'member': input.memberId,
+              'amount_cents': input.amountCents,
+              'date': _formatApiDate(input.date),
+              'note': input.note.trim(),
+            },
+          );
+      return _settlementFromRecord(record);
+    } on ClientException catch (e) {
+      throw SettlementException(
+        _extractClientError(
+          e,
+          fallback: 'Opslaan van verrekening is mislukt.',
+        ),
+      );
+    }
+  }
+
+  @override
+  Future<void> deleteSettlement(String settlementId) async {
+    try {
+      await _pb.collection('settlements').delete(settlementId);
+    } on ClientException catch (e) {
+      throw SettlementException(
+        _extractClientError(
+          e,
+          fallback: 'Verwijderen van verrekening is mislukt.',
+        ),
+      );
+    }
+  }
+
+  @override
   Stream<void> watchBalanceChanges() {
     late final StreamController<void> controller;
-    UnsubscribeFunc? unsubscribe;
+    final unsubscribers = <UnsubscribeFunc>[];
     var cancelled = false;
+
+    void notify(_) {
+      if (!controller.isClosed) {
+        controller.add(null);
+      }
+    }
 
     controller = StreamController<void>(
       onListen: () async {
-        try {
-          final unsub = await _pb.collection('receipts').subscribe('*', (_) {
-            if (!controller.isClosed) {
-              controller.add(null);
+        for (final collectionName in const ['receipts', 'settlements', 'users']) {
+          if (cancelled) break;
+          try {
+            final unsub =
+                await _pb.collection(collectionName).subscribe('*', notify);
+            if (cancelled) {
+              await unsub();
+            } else {
+              unsubscribers.add(unsub);
             }
-          });
-          if (cancelled) {
-            await unsub();
-          } else {
-            unsubscribe = unsub;
+          } catch (_) {
+            // Swallow transient SSE subscription errors; user can still refresh.
           }
-        } catch (_) {
-          // Swallow transient SSE subscription errors; user can still pull-to-refresh.
         }
       },
       onCancel: () async {
         cancelled = true;
-        final unsub = unsubscribe;
-        unsubscribe = null;
-        if (unsub != null) {
+        final toClean = List<UnsubscribeFunc>.from(unsubscribers);
+        unsubscribers.clear();
+        for (final unsub in toClean) {
           try {
             await unsub();
           } catch (_) {
@@ -347,6 +453,14 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
     );
 
     return controller.stream;
+  }
+
+  String _extractClientError(ClientException e, {required String fallback}) {
+    final message = e.response['message'];
+    if (message is String && message.isNotEmpty) {
+      return message;
+    }
+    return fallback;
   }
 
   String _formatApiDate(DateTime date) {
@@ -508,6 +622,20 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
       updatedBy: record.getStringValue('updated_by'),
       participants: participants,
       items: items,
+    );
+  }
+
+  Settlement _settlementFromRecord(RecordModel record) {
+    final dateRaw = record.getStringValue('date');
+    final createdRaw = record.getStringValue('created');
+    return Settlement(
+      id: record.id,
+      memberId: record.getStringValue('member'),
+      amountCents: record.getIntValue('amount_cents'),
+      date: DateTime.tryParse(dateRaw) ?? DateTime.now(),
+      note: record.getStringValue('note'),
+      createdBy: record.getStringValue('created_by'),
+      created: createdRaw.isNotEmpty ? DateTime.tryParse(createdRaw) : null,
     );
   }
 
