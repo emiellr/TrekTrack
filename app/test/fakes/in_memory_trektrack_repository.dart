@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:trektrack/data/trektrack_repository.dart';
+import 'package:trektrack/domain/fruit_reimbursement.dart';
 import 'package:trektrack/domain/member.dart';
 import 'package:trektrack/domain/receipt.dart';
 import 'package:trektrack/domain/settlement.dart';
@@ -680,6 +681,154 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
       );
     }
     _emitChange();
+  }
+
+  @override
+  Future<List<MonthlyFruitSummary>> listMonthlyFruitSummaries(
+    String month,
+  ) async {
+    if (_currentMember == null) {
+      throw const AuthException('Niet ingelogd.');
+    }
+
+    final byMember = <String, List<Receipt>>{};
+    for (final receipt in _receipts) {
+      if (receipt.fruitCents <= 0) continue;
+      if (monthKeyFromDate(receipt.date) != month) continue;
+      byMember.putIfAbsent(receipt.payerId, () => <Receipt>[]).add(receipt);
+    }
+
+    final membersById = <String, Member>{
+      for (final m in _members) m.id: m,
+    };
+
+    final summaries = <MonthlyFruitSummary>[];
+    for (final entry in byMember.entries) {
+      final member = membersById[entry.key];
+      if (member == null) continue;
+      var openCents = 0;
+      var reimbursedCents = 0;
+      var openCount = 0;
+      var reimbursedCount = 0;
+      for (final r in entry.value) {
+        if (r.fruitStatus == ReceiptFruitStatus.reimbursed) {
+          reimbursedCents += r.fruitCents;
+          reimbursedCount++;
+        } else {
+          openCents += r.fruitCents;
+          openCount++;
+        }
+      }
+      summaries.add(
+        MonthlyFruitSummary(
+          id: '${month}_${member.id}',
+          month: month,
+          memberId: member.id,
+          memberName: member.name,
+          memberEmail: member.email,
+          memberArchived: member.archived,
+          openCents: openCents,
+          reimbursedCents: reimbursedCents,
+          totalCents: openCents + reimbursedCents,
+          openCount: openCount,
+          reimbursedCount: reimbursedCount,
+          receiptCount: entry.value.length,
+        ),
+      );
+    }
+
+    summaries.sort((a, b) {
+      final nameCmp =
+          a.memberName.toLowerCase().compareTo(b.memberName.toLowerCase());
+      return nameCmp != 0 ? nameCmp : a.memberId.compareTo(b.memberId);
+    });
+    return summaries;
+  }
+
+  @override
+  Future<MarkFruitReimbursementsResult> markFruitReimbursements({
+    required ReceiptFruitStatus status,
+    List<String>? receiptIds,
+    String? memberId,
+    String? month,
+  }) async {
+    if (_currentMember == null) {
+      throw const AuthException('Niet ingelogd.');
+    }
+    if (!_currentMember!.isAdmin) {
+      throw const FruitReimbursementException(
+        'Alleen beheerders kunnen de fruitvergoeding-status wijzigen.',
+      );
+    }
+
+    final hasIds = receiptIds != null;
+    final hasMemberOrMonth = memberId != null || month != null;
+    if (hasIds == hasMemberOrMonth) {
+      throw const FruitReimbursementException(
+        'Geef ofwel receiptIds ofwel memberId en month op.',
+      );
+    }
+
+    final targetIndices = <int>[];
+    if (hasIds) {
+      if (receiptIds.isEmpty) {
+        throw const FruitReimbursementException(
+          'Geef minimaal één geldig bonnetje-ID op.',
+        );
+      }
+      final uniqueIds = receiptIds.toSet();
+      for (final id in uniqueIds) {
+        final idx = _receipts.indexWhere((r) => r.id == id);
+        if (idx == -1) {
+          throw const FruitReimbursementException('Bonnetje niet gevonden.');
+        }
+        if (_receipts[idx].fruitCents <= 0) {
+          throw const FruitReimbursementException(
+            'Dit bonnetje heeft geen fruitbedrag om te markeren.',
+          );
+        }
+        targetIndices.add(idx);
+      }
+    } else {
+      if (memberId == null ||
+          memberId.isEmpty ||
+          month == null ||
+          !RegExp(r'^\d{4}-(0[1-9]|1[0-2])$').hasMatch(month)) {
+        throw const FruitReimbursementException(
+          'Ongeldige lid- of maandselectie.',
+        );
+      }
+      for (var i = 0; i < _receipts.length; i++) {
+        final r = _receipts[i];
+        if (r.payerId == memberId &&
+            r.fruitCents > 0 &&
+            monthKeyFromDate(r.date) == month) {
+          targetIndices.add(i);
+        }
+      }
+    }
+
+    final updatedIds = <String>[];
+    for (final idx in targetIndices) {
+      final existing = _receipts[idx];
+      if (existing.fruitStatus != status) {
+        _receipts[idx] = existing.copyWith(
+          fruitStatus: status,
+          updatedBy: _currentMember!.id,
+        );
+        updatedIds.add(existing.id);
+      }
+    }
+
+    if (updatedIds.isNotEmpty) {
+      _emitChange();
+    }
+
+    return MarkFruitReimbursementsResult(
+      status: status,
+      updatedCount: updatedIds.length,
+      updatedIds: updatedIds,
+    );
   }
 
   @override

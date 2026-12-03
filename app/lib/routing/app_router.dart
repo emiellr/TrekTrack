@@ -6,10 +6,10 @@ import '../domain/receipt.dart';
 import '../state/providers.dart';
 import '../ui/screens/admin_screen.dart';
 import '../ui/screens/dashboard_screen.dart';
+import '../ui/screens/fruit_screen.dart';
 import '../ui/screens/history_screen.dart';
 import '../ui/screens/login_screen.dart';
 import '../ui/screens/new_receipt_screen.dart';
-import '../ui/screens/placeholder_screen.dart';
 import '../ui/screens/receipt_detail_screen.dart';
 import '../ui/shell/app_shell.dart';
 
@@ -106,11 +106,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/fruit',
-            builder: (context, state) => const PlaceholderScreen(
-              title: 'Fruit',
-              description:
-                  'Hier verschijnt binnenkort het maandoverzicht voor kantoorfruit.',
-            ),
+            builder: (context, state) => const FruitScreen(),
           ),
           GoRoute(
             path: '/beheer',

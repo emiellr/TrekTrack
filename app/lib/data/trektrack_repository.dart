@@ -1,3 +1,4 @@
+import '../domain/fruit_reimbursement.dart';
 import '../domain/member.dart';
 import '../domain/receipt.dart';
 import '../domain/settlement.dart';
@@ -59,6 +60,15 @@ abstract class TrekTrackRepository {
   Future<Settlement> createSettlement(CreateSettlementInput input);
 
   Future<void> deleteSettlement(String settlementId);
+
+  Future<List<MonthlyFruitSummary>> listMonthlyFruitSummaries(String month);
+
+  Future<MarkFruitReimbursementsResult> markFruitReimbursements({
+    required ReceiptFruitStatus status,
+    List<String>? receiptIds,
+    String? memberId,
+    String? month,
+  });
 
   /// Emits an event whenever backend changes affect member Lunch Balances
   /// or membership (Receipts, Settlements, or Members).
