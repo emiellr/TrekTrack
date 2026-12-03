@@ -7,6 +7,7 @@ import '../../domain/member.dart';
 import '../../domain/payer_selection.dart';
 import '../../domain/receipt.dart';
 import '../../state/providers.dart';
+import '../widgets/lunch_statistics_card.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -61,6 +62,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final membersAsync = ref.watch(activeMembersProvider);
+    final statsAsync = ref.watch(lunchStatisticsProvider);
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -73,7 +75,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(activeMembersProvider);
-          await ref.read(activeMembersProvider.future);
+          ref.invalidate(lunchStatisticsProvider);
+          await Future.wait([
+            ref.read(activeMembersProvider.future),
+            ref.read(lunchStatisticsProvider.future),
+          ]);
         },
         child: membersAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
@@ -111,31 +117,37 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               effectiveSelectedIds,
             );
 
-            return ListView.separated(
+            return SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
-              itemCount: members.length + 1,
-              separatorBuilder: (_, _) => const SizedBox(height: 8),
-              itemBuilder: (context, index) {
-                if (index == 0) {
-                  return _buildHeader(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildHeader(
                     context: context,
                     members: members,
                     suggestedPayer: suggestedPayer,
                     selectedMemberIds: effectiveSelectedIds,
-                  );
-                }
-
-                final member = members[index - 1];
-                final isSelected = effectiveSelectedIds.contains(member.id);
-                final isSuggestedPayer = suggestedPayer?.id == member.id;
-
-                return _buildMemberTile(
-                  context: context,
-                  member: member,
-                  isSelected: isSelected,
-                  isSuggestedPayer: isSuggestedPayer,
-                );
-              },
+                  ),
+                  for (final member in members) ...[
+                    const SizedBox(height: 8),
+                    _buildMemberTile(
+                      context: context,
+                      member: member,
+                      isSelected: effectiveSelectedIds.contains(member.id),
+                      isSuggestedPayer: suggestedPayer?.id == member.id,
+                    ),
+                  ],
+                  statsAsync.when(
+                    data: (stats) => Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: LunchStatisticsCard(stats: stats),
+                    ),
+                    loading: () => const SizedBox.shrink(),
+                    error: (_, _) => const SizedBox.shrink(),
+                  ),
+                ],
+              ),
             );
           },
         ),
