@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:pocketbase/pocketbase.dart';
 
 import '../domain/member.dart';
+import '../domain/receipt.dart';
 import 'trektrack_repository.dart';
 
 class PocketBaseTrekTrackRepository implements TrekTrackRepository {
@@ -67,6 +70,120 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
           sort: 'balance_cents,name',
         );
     return records.map(_memberFromRecord).toList();
+  }
+
+  @override
+  Future<Receipt> createReceipt(CreateReceiptInput input) async {
+    try {
+      final response = await _pb.send<Map<String, dynamic>>(
+        '/api/trektrack/receipts',
+        method: 'POST',
+        body: {
+          'date': _formatApiDate(input.date),
+          'payer': input.payerId,
+          'lunch_cents': input.lunchCents,
+          'fruit_cents': input.fruitCents,
+          'note': input.note.trim(),
+          'participants': input.participantIds,
+        },
+      );
+      return _receiptFromApiPayload(response);
+    } on ClientException catch (e) {
+      final message = e.response['message'];
+      if (message is String && message.isNotEmpty) {
+        throw ReceiptException(message);
+      }
+      throw const ReceiptException('Opslaan van bonnetje is mislukt.');
+    }
+  }
+
+  @override
+  Stream<void> watchBalanceChanges() {
+    late final StreamController<void> controller;
+    UnsubscribeFunc? unsubscribe;
+    var cancelled = false;
+
+    controller = StreamController<void>(
+      onListen: () async {
+        try {
+          final unsub = await _pb.collection('receipts').subscribe('*', (_) {
+            if (!controller.isClosed) {
+              controller.add(null);
+            }
+          });
+          if (cancelled) {
+            await unsub();
+          } else {
+            unsubscribe = unsub;
+          }
+        } catch (_) {
+          // Swallow transient SSE subscription errors; user can still pull-to-refresh.
+        }
+      },
+      onCancel: () async {
+        cancelled = true;
+        final unsub = unsubscribe;
+        unsubscribe = null;
+        if (unsub != null) {
+          try {
+            await unsub();
+          } catch (_) {
+            // Ignore unsubscribe cleanup failures.
+          }
+        }
+      },
+    );
+
+    return controller.stream;
+  }
+
+  String _formatApiDate(DateTime date) {
+    final y = date.year.toString().padLeft(4, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    final d = date.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  Receipt _receiptFromApiPayload(Map<String, dynamic> payload) {
+    final receiptJson =
+        (payload['receipt'] as Map<String, dynamic>?) ?? payload;
+    final rawParticipants =
+        (payload['participants'] as List<dynamic>?) ?? const [];
+
+    final participants = rawParticipants
+        .whereType<Map<String, dynamic>>()
+        .map(
+          (p) => ReceiptParticipant(
+            id: p['id'] as String? ?? '',
+            receiptId: p['receipt'] as String? ?? '',
+            memberId: p['member'] as String? ?? '',
+            personalExtraCents: (p['personal_extra_cents'] as num?)?.toInt() ?? 0,
+            shareCents: (p['share_cents'] as num?)?.toInt() ?? 0,
+          ),
+        )
+        .toList();
+
+    final dateRaw = receiptJson['date'] as String? ?? '';
+    final parsedDate = DateTime.tryParse(dateRaw) ?? DateTime.now();
+
+    return Receipt(
+      id: receiptJson['id'] as String? ?? '',
+      date: parsedDate,
+      payerId: receiptJson['payer'] as String? ?? '',
+      lunchCents: (receiptJson['lunch_cents'] as num?)?.toInt() ?? 0,
+      fruitCents: (receiptJson['fruit_cents'] as num?)?.toInt() ?? 0,
+      fruitStatus: ReceiptFruitStatus.fromApi(
+        receiptJson['fruit_status'] as String? ?? 'open',
+      ),
+      note: receiptJson['note'] as String? ?? '',
+      source: ReceiptSource.fromApi(
+        receiptJson['source'] as String? ?? 'manual',
+      ),
+      externalId: receiptJson['external_id'] as String? ?? '',
+      createdBy: receiptJson['created_by'] as String? ?? '',
+      updatedBy: receiptJson['updated_by'] as String? ?? '',
+      participants: participants,
+    );
   }
 
   Member _memberFromRecord(RecordModel record) {

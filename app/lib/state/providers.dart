@@ -99,13 +99,39 @@ final authStateProvider =
   return AuthController(repository);
 });
 
-final activeMembersProvider = FutureProvider<List<Member>>((ref) async {
+/// Emits a strictly increasing tick whenever backend realtime notifications
+/// arrive (PocketBase SSE on `receipts`) while authenticated; empty when signed out.
+final StreamProvider<int> balanceChangesProvider = StreamProvider<int>((ref) {
+  final auth = ref.watch(authStateProvider);
+  if (auth.status != AuthStatus.authenticated) {
+    return const Stream<int>.empty();
+  }
+  final repository = ref.watch(trekTrackRepositoryProvider);
+  var tick = 0;
+  return repository.watchBalanceChanges().map((_) => ++tick);
+});
+
+final FutureProvider<List<Member>> activeMembersProvider =
+    FutureProvider<List<Member>>((ref) async {
   final auth = ref.watch(authStateProvider);
   if (auth.status != AuthStatus.authenticated) {
     return const [];
   }
+  ref.listen<AsyncValue<int>>(balanceChangesProvider, (_, next) {
+    if (next is AsyncData<int>) {
+      ref.invalidateSelf();
+    }
+  });
   final repository = ref.watch(trekTrackRepositoryProvider);
-  return repository.listActiveMembers();
+  final members = await repository.listActiveMembers();
+  final sorted = List<Member>.from(members)
+    ..sort((a, b) {
+      final cmp = a.balanceCents.compareTo(b.balanceCents);
+      if (cmp != 0) return cmp;
+      final nameCmp = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      return nameCmp != 0 ? nameCmp : a.id.compareTo(b.id);
+    });
+  return sorted;
 });
 
 class ThemeModeController extends StateNotifier<ThemeMode> {

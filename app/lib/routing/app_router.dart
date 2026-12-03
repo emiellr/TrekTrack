@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../domain/receipt.dart';
 import '../state/providers.dart';
 import '../ui/screens/dashboard_screen.dart';
 import '../ui/screens/login_screen.dart';
+import '../ui/screens/new_receipt_screen.dart';
 import '../ui/screens/placeholder_screen.dart';
 import '../ui/shell/app_shell.dart';
 
@@ -65,6 +67,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/login',
         builder: (context, state) => const LoginScreen(),
       ),
+      GoRoute(
+        path: '/bonnetje/nieuw',
+        builder: (context, state) => NewReceiptScreen(
+          prefill: state.extra is ReceiptPrefill
+              ? state.extra! as ReceiptPrefill
+              : null,
+        ),
+      ),
       ShellRoute(
         builder: (context, state, child) => AppShell(
           location: state.matchedLocation,
@@ -79,21 +89,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: '/geschiedenis',
             builder: (context, state) => const PlaceholderScreen(
               title: 'Geschiedenis',
-              description: 'Hier verschijnen binnenkort alle bonnetjes en verrekeningen.',
+              description:
+                  'Hier verschijnen binnenkort alle bonnetjes en verrekeningen.',
             ),
           ),
           GoRoute(
             path: '/fruit',
             builder: (context, state) => const PlaceholderScreen(
               title: 'Fruit',
-              description: 'Hier verschijnt binnenkort het maandoverzicht voor kantoorfruit.',
+              description:
+                  'Hier verschijnt binnenkort het maandoverzicht voor kantoorfruit.',
             ),
           ),
           GoRoute(
             path: '/beheer',
             builder: (context, state) => const PlaceholderScreen(
               title: 'Beheer',
-              description: 'Hier beheren beheerders binnenkort leden en verrekeningen.',
+              description:
+                  'Hier beheren beheerders binnenkort leden en verrekeningen.',
             ),
           ),
         ],
