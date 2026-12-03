@@ -153,7 +153,7 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
         const SnackBar(content: Text('Bonnetje opgeslagen.')),
       );
       if (context.canPop()) {
-        context.pop();
+        context.pop(true);
       } else {
         context.go('/');
       }
