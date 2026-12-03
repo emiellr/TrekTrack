@@ -46,3 +46,26 @@ class Member {
     );
   }
 }
+
+class CreateMemberInput {
+  const CreateMemberInput({
+    required this.name,
+    required this.email,
+    required this.password,
+    this.role = MemberRole.member,
+  });
+
+  final String name;
+  final String email;
+  final String password;
+  final MemberRole role;
+}
+
+class MemberException implements Exception {
+  const MemberException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'MemberException: $message';
+}

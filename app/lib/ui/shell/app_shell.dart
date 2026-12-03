@@ -78,6 +78,7 @@ class AppShell extends ConsumerWidget {
     final isDesktop = MediaQuery.sizeOf(context).width >= desktopBreakpoint;
 
     void onDestinationSelected(int index) {
+      ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
       context.go(destinations[index].path);
     }
 

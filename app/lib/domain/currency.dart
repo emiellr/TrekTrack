@@ -46,3 +46,44 @@ int? parseEuroToCents(String input) {
 
   return whole * 100 + cents;
 }
+
+/// Formats integer cents with an explicit leading `+` for positive amounts,
+/// e.g. `+€ 12,50`, `-€ 4,20`, `€ 0,00`.
+String formatSignedEuro(int cents) {
+  if (cents > 0) {
+    return '+${formatEuro(cents)}';
+  }
+  return formatEuro(cents);
+}
+
+/// Parses a signed euro input string (supporting optional leading `+`/`-`,
+/// optional `€` before or after the sign, and `,` or `.` decimal separators)
+/// into exact signed integer cents.
+///
+/// Returns `null` if [input] is empty or malformed.
+int? parseSignedEuroToCents(String input) {
+  var cleaned = input.trim();
+  if (cleaned.isEmpty) {
+    return null;
+  }
+
+  var sign = 1;
+  if (cleaned.startsWith('€')) {
+    cleaned = cleaned.substring(1).trim();
+  }
+  if (cleaned.startsWith('-')) {
+    sign = -1;
+    cleaned = cleaned.substring(1).trim();
+  } else if (cleaned.startsWith('+')) {
+    cleaned = cleaned.substring(1).trim();
+  }
+  if (cleaned.startsWith('€')) {
+    cleaned = cleaned.substring(1).trim();
+  }
+
+  final absCents = parseEuroToCents(cleaned);
+  if (absCents == null) {
+    return null;
+  }
+  return absCents == 0 ? 0 : sign * absCents;
+}

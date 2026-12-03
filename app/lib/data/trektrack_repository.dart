@@ -1,5 +1,6 @@
 import '../domain/member.dart';
 import '../domain/receipt.dart';
+import '../domain/settlement.dart';
 
 class AuthException implements Exception {
   const AuthException(this.message);
@@ -25,13 +26,30 @@ abstract class TrekTrackRepository {
 
   Future<List<Member>> listActiveMembers();
 
+  Future<List<Member>> listAllMembers();
+
+  Future<Member> createMember(CreateMemberInput input);
+
+  Future<Member> updateMember(
+    String memberId, {
+    MemberRole? role,
+    bool? archived,
+    String? name,
+  });
+
   Future<Receipt> createReceipt(CreateReceiptInput input);
 
   Future<Receipt> uploadReceiptPhoto(String receiptId, ReceiptPhoto photo);
 
   Future<Receipt> deleteReceiptPhoto(String receiptId);
 
+  Future<List<Settlement>> listSettlements();
+
+  Future<Settlement> createSettlement(CreateSettlementInput input);
+
+  Future<void> deleteSettlement(String settlementId);
+
   /// Emits an event whenever backend changes affect member Lunch Balances
-  /// (e.g. a Receipt is created, updated, or deleted).
+  /// or membership (Receipts, Settlements, or Members).
   Stream<void> watchBalanceChanges();
 }
