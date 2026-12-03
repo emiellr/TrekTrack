@@ -8,6 +8,7 @@ routerAdd(
       validateAndPlanReceipt,
       serializeReceipt,
       serializeParticipant,
+      serializeItem,
     } = require(`${__hooks}/lib/receipt_split.js`);
 
     const info = e.requestInfo();
@@ -15,6 +16,7 @@ routerAdd(
 
     let createdReceipt = null;
     const createdParticipants = [];
+    const createdItems = [];
 
     e.app.runInTransaction((txApp) => {
       const plan = validateAndPlanReceipt(txApp, body, e.auth, {
@@ -23,6 +25,7 @@ routerAdd(
 
       const receiptsCollection = txApp.findCollectionByNameOrId("receipts");
       const participantsCollection = txApp.findCollectionByNameOrId("receipt_participants");
+      const itemsCollection = txApp.findCollectionByNameOrId("receipt_items");
 
       const authId = e.auth && !e.hasSuperuserAuth() ? e.auth.id : "";
 
@@ -51,11 +54,25 @@ routerAdd(
         txApp.save(participantRecord);
         createdParticipants.push(participantRecord);
       }
+
+      for (const item of plan.items) {
+        const itemRecord = new Record(itemsCollection, {
+          receipt: receiptRecord.id,
+          name: item.name,
+          amount_cents: item.amount_cents,
+          quantity: item.quantity,
+          category: item.category,
+          assigned_to: item.assigned_to,
+        });
+        txApp.save(itemRecord);
+        createdItems.push(itemRecord);
+      }
     });
 
     return e.json(201, {
       receipt: serializeReceipt(createdReceipt),
       participants: createdParticipants.map(serializeParticipant),
+      items: createdItems.map(serializeItem),
     });
   },
   $apis.requireAuth()
@@ -69,6 +86,7 @@ routerAdd(
       validateAndPlanReceipt,
       serializeReceipt,
       serializeParticipant,
+      serializeItem,
     } = require(`${__hooks}/lib/receipt_split.js`);
 
     const receiptId = e.request.pathValue("id");
@@ -77,6 +95,7 @@ routerAdd(
 
     let updatedReceipt = null;
     const updatedParticipants = [];
+    const updatedItems = [];
 
     e.app.runInTransaction((txApp) => {
       let existingReceipt;
@@ -108,6 +127,14 @@ routerAdd(
         0,
         { receipt: existingReceipt.id }
       );
+      const existingItems = txApp.findRecordsByFilter(
+        "receipt_items",
+        "receipt = {:receipt}",
+        "",
+        0,
+        0,
+        { receipt: existingReceipt.id }
+      );
 
       const allowedArchivedMemberIds = new Set();
       allowedArchivedMemberIds.add(existingReceipt.getString("payer"));
@@ -115,6 +142,7 @@ routerAdd(
         allowedArchivedMemberIds.add(p.getString("member"));
       }
 
+      const replaceItems = body.items !== undefined;
       const mergedBody = {
         date: body.date !== undefined ? body.date : existingReceipt.getString("date"),
         payer: body.payer !== undefined ? body.payer : existingReceipt.getString("payer"),
@@ -141,11 +169,14 @@ routerAdd(
                 member: p.getString("member"),
                 personal_extra_cents: p.getInt("personal_extra_cents"),
               })),
+        personal_extras: body.personal_extras,
+        items: replaceItems ? body.items : [],
       };
 
       const plan = validateAndPlanReceipt(txApp, mergedBody, e.auth, {
         isSuperuser: e.hasSuperuserAuth(),
         allowedArchivedMemberIds,
+        excludeReceiptId: existingReceipt.id,
       });
 
       if (plan.fruit_status !== currentFruitStatus && !isAdmin) {
@@ -184,11 +215,35 @@ routerAdd(
         txApp.save(participantRecord);
         updatedParticipants.push(participantRecord);
       }
+
+      if (replaceItems) {
+        for (const oldItem of existingItems) {
+          txApp.delete(oldItem);
+        }
+        const itemsCollection = txApp.findCollectionByNameOrId("receipt_items");
+        for (const item of plan.items) {
+          const itemRecord = new Record(itemsCollection, {
+            receipt: existingReceipt.id,
+            name: item.name,
+            amount_cents: item.amount_cents,
+            quantity: item.quantity,
+            category: item.category,
+            assigned_to: item.assigned_to,
+          });
+          txApp.save(itemRecord);
+          updatedItems.push(itemRecord);
+        }
+      } else {
+        for (const existingItem of existingItems) {
+          updatedItems.push(existingItem);
+        }
+      }
     });
 
     return e.json(200, {
       receipt: serializeReceipt(updatedReceipt),
       participants: updatedParticipants.map(serializeParticipant),
+      items: updatedItems.map(serializeItem),
     });
   },
   $apis.requireAuth()
@@ -228,25 +283,25 @@ routerAdd(
   $apis.requireAuth()
 );
 
-// Guard direct collection writes on receipts & receipt_participants so invariants
+// Guard direct collection writes on receipts, receipt_participants & receipt_items so invariants
 // cannot be bypassed outside the atomic /api/trektrack/receipts endpoint.
 onRecordCreateRequest((e) => {
   if (!e.hasSuperuserAuth()) {
     throw new ForbiddenError("Gebruik POST /api/trektrack/receipts om bonnetjes aan te maken.");
   }
   e.next();
-}, "receipts", "receipt_participants");
+}, "receipts", "receipt_participants", "receipt_items");
 
 onRecordUpdateRequest((e) => {
   if (!e.hasSuperuserAuth()) {
     throw new ForbiddenError("Direct bewerken van deze collectie is niet toegestaan.");
   }
   e.next();
-}, "receipts", "receipt_participants");
+}, "receipts", "receipt_participants", "receipt_items");
 
 onRecordDeleteRequest((e) => {
   if (!e.hasSuperuserAuth()) {
     throw new ForbiddenError("Direct verwijderen uit deze collectie is niet toegestaan.");
   }
   e.next();
-}, "receipts", "receipt_participants");
+}, "receipts", "receipt_participants", "receipt_items");

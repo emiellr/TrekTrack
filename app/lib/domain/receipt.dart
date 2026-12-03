@@ -33,6 +33,66 @@ enum ReceiptSource {
   }
 }
 
+enum ReceiptItemCategory {
+  lunch,
+  fruit,
+  other;
+
+  static ReceiptItemCategory fromApi(String value) {
+    return switch (value) {
+      'fruit' => ReceiptItemCategory.fruit,
+      'other' => ReceiptItemCategory.other,
+      _ => ReceiptItemCategory.lunch,
+    };
+  }
+
+  String toApi() => name;
+
+  String get dutchLabel {
+    return switch (this) {
+      ReceiptItemCategory.lunch => 'Lunch',
+      ReceiptItemCategory.fruit => 'Fruit',
+      ReceiptItemCategory.other => 'Overig',
+    };
+  }
+}
+
+class ReceiptItem {
+  const ReceiptItem({
+    required this.id,
+    required this.receiptId,
+    required this.name,
+    required this.amountCents,
+    required this.quantity,
+    required this.category,
+    this.assignedToId,
+  });
+
+  final String id;
+  final String receiptId;
+  final String name;
+  final int amountCents;
+  final int quantity;
+  final ReceiptItemCategory category;
+  final String? assignedToId;
+}
+
+class CreateReceiptItemInput {
+  const CreateReceiptItemInput({
+    required this.name,
+    required this.amountCents,
+    this.quantity = 1,
+    this.category = ReceiptItemCategory.lunch,
+    this.assignedToId,
+  });
+
+  final String name;
+  final int amountCents;
+  final int quantity;
+  final ReceiptItemCategory category;
+  final String? assignedToId;
+}
+
 class ReceiptParticipant {
   const ReceiptParticipant({
     required this.id,
@@ -64,6 +124,7 @@ class Receipt {
     this.createdBy = '',
     this.updatedBy = '',
     this.participants = const [],
+    this.items = const [],
   });
 
   final String id;
@@ -79,6 +140,7 @@ class Receipt {
   final String createdBy;
   final String updatedBy;
   final List<ReceiptParticipant> participants;
+  final List<ReceiptItem> items;
 }
 
 class CreateReceiptInput {
@@ -89,6 +151,10 @@ class CreateReceiptInput {
     required this.lunchCents,
     this.fruitCents = 0,
     this.note = '',
+    this.personalExtrasByMemberId = const {},
+    this.items = const [],
+    this.source = ReceiptSource.manual,
+    this.externalId = '',
   });
 
   final DateTime date;
@@ -97,6 +163,133 @@ class CreateReceiptInput {
   final int lunchCents;
   final int fruitCents;
   final String note;
+  final Map<String, int> personalExtrasByMemberId;
+  final List<CreateReceiptItemInput> items;
+  final ReceiptSource source;
+  final String externalId;
+}
+
+class LunchSplitShare {
+  const LunchSplitShare({
+    required this.memberId,
+    required this.sharedPoolShareCents,
+    required this.personalExtraCents,
+    required this.totalShareCents,
+  });
+
+  final String memberId;
+  final int sharedPoolShareCents;
+  final int personalExtraCents;
+  final int totalShareCents;
+}
+
+class LunchSplitPreview {
+  const LunchSplitPreview({
+    required this.lunchCents,
+    required this.totalPersonalExtrasCents,
+    required this.sharedPoolCents,
+    required this.shares,
+  });
+
+  final int lunchCents;
+  final int totalPersonalExtrasCents;
+  final int sharedPoolCents;
+  final List<LunchSplitShare> shares;
+
+  LunchSplitShare? shareFor(String memberId) {
+    for (final share in shares) {
+      if (share.memberId == memberId) return share;
+    }
+    return null;
+  }
+}
+
+/// Computes the deterministic zero-sum lunch split matching backend
+/// `receipt_split.js` (Shared Pool divided equally across Participants ordered
+/// ascending by member ID, distributing remainder cents 1 cent at a time).
+///
+/// Throws [ReceiptException] if any invariant is violated.
+LunchSplitPreview calculateLunchSplit({
+  required int lunchCents,
+  required Iterable<String> participantIds,
+  Map<String, int> personalExtrasByMemberId = const {},
+}) {
+  if (lunchCents < 0) {
+    throw const ReceiptException('Lunchbedrag mag niet negatief zijn.');
+  }
+
+  final uniqueIds = <String>{};
+  for (final id in participantIds) {
+    if (!uniqueIds.add(id)) {
+      throw const ReceiptException(
+        'Dezelfde deelnemer mag niet dubbel worden opgegeven.',
+      );
+    }
+  }
+
+  for (final entry in personalExtrasByMemberId.entries) {
+    if (entry.value < 0) {
+      throw const ReceiptException('Persoonlijke extra mag niet negatief zijn.');
+    }
+    if (!uniqueIds.contains(entry.key)) {
+      throw const ReceiptException(
+        'Een persoonlijke extra kan alleen worden toegewezen aan een deelnemer.',
+      );
+    }
+  }
+
+  if (lunchCents > 0 && uniqueIds.isEmpty) {
+    throw const ReceiptException(
+      'Selecteer minimaal één deelnemer bij een lunchbedrag groter dan € 0,00.',
+    );
+  }
+
+  if (uniqueIds.isEmpty) {
+    return LunchSplitPreview(
+      lunchCents: lunchCents,
+      totalPersonalExtrasCents: 0,
+      sharedPoolCents: lunchCents,
+      shares: const [],
+    );
+  }
+
+  final sortedIds = uniqueIds.toList()..sort();
+  var totalExtras = 0;
+  for (final id in sortedIds) {
+    totalExtras += personalExtrasByMemberId[id] ?? 0;
+  }
+
+  if (totalExtras > lunchCents) {
+    throw const ReceiptException(
+      "Persoonlijke extra's mogen samen niet hoger zijn dan het lunchbedrag.",
+    );
+  }
+
+  final sharedPool = lunchCents - totalExtras;
+  final baseShare = sharedPool ~/ sortedIds.length;
+  final remainder = sharedPool % sortedIds.length;
+
+  final shares = <LunchSplitShare>[];
+  for (var i = 0; i < sortedIds.length; i++) {
+    final id = sortedIds[i];
+    final sharedShare = baseShare + (i < remainder ? 1 : 0);
+    final extra = personalExtrasByMemberId[id] ?? 0;
+    shares.add(
+      LunchSplitShare(
+        memberId: id,
+        sharedPoolShareCents: sharedShare,
+        personalExtraCents: extra,
+        totalShareCents: sharedShare + extra,
+      ),
+    );
+  }
+
+  return LunchSplitPreview(
+    lunchCents: lunchCents,
+    totalPersonalExtrasCents: totalExtras,
+    sharedPoolCents: sharedPool,
+    shares: shares,
+  );
 }
 
 class UpdateReceiptInput {
@@ -105,6 +298,7 @@ class UpdateReceiptInput {
     required this.payerId,
     required this.participantIds,
     this.personalExtrasByMemberId = const {},
+    this.items,
     required this.lunchCents,
     this.fruitCents = 0,
     this.fruitStatus,
@@ -115,6 +309,7 @@ class UpdateReceiptInput {
   final String payerId;
   final List<String> participantIds;
   final Map<String, int> personalExtrasByMemberId;
+  final List<CreateReceiptItemInput>? items;
   final int lunchCents;
   final int fruitCents;
   final ReceiptFruitStatus? fruitStatus;

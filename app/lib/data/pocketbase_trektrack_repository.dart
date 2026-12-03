@@ -83,17 +83,49 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
   @override
   Future<Receipt> createReceipt(CreateReceiptInput input) async {
     try {
+      final participantSet = input.participantIds.toSet();
+      final body = <String, dynamic>{
+        'date': _formatApiDate(input.date),
+        'payer': input.payerId,
+        'lunch_cents': input.lunchCents,
+        'fruit_cents': input.fruitCents,
+        'note': input.note.trim(),
+        'source': input.source.toApi(),
+        if (input.externalId.trim().isNotEmpty)
+          'external_id': input.externalId.trim(),
+        'participants': [
+          for (final id in input.participantIds)
+            {
+              'member': id,
+              'personal_extra_cents': input.personalExtrasByMemberId[id] ?? 0,
+            },
+        ],
+        if (input.items.isNotEmpty)
+          'items': [
+            for (final item in input.items)
+              {
+                'name': item.name.trim(),
+                'amount_cents': item.amountCents,
+                'quantity': item.quantity,
+                'category': item.category.toApi(),
+                if (item.assignedToId != null && item.assignedToId!.isNotEmpty)
+                  'assigned_to': item.assignedToId,
+              },
+          ],
+      };
+
+      final extraNonParticipants = <String, int>{
+        for (final entry in input.personalExtrasByMemberId.entries)
+          if (!participantSet.contains(entry.key)) entry.key: entry.value,
+      };
+      if (extraNonParticipants.isNotEmpty) {
+        body['personal_extras'] = extraNonParticipants;
+      }
+
       final response = await _pb.send<Map<String, dynamic>>(
         '/api/trektrack/receipts',
         method: 'POST',
-        body: {
-          'date': _formatApiDate(input.date),
-          'payer': input.payerId,
-          'lunch_cents': input.lunchCents,
-          'fruit_cents': input.fruitCents,
-          'note': input.note.trim(),
-          'participants': input.participantIds,
-        },
+        body: body,
       );
       return _receiptFromApiPayload(response);
     } on ClientException catch (e) {
@@ -125,7 +157,7 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
     final records = await _pb.collection('receipts').getFullList(
           filter: filters.isEmpty ? '' : filters.join(' && '),
           sort: '-date,-created',
-          expand: 'receipt_participants_via_receipt',
+          expand: 'receipt_participants_via_receipt,receipt_items_via_receipt',
         );
     return records.map(_receiptFromRecord).toList();
   }
@@ -135,7 +167,7 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
     try {
       final record = await _pb.collection('receipts').getOne(
             id,
-            expand: 'receipt_participants_via_receipt',
+            expand: 'receipt_participants_via_receipt,receipt_items_via_receipt',
           );
       return _receiptFromRecord(record);
     } on ClientException catch (e) {
@@ -166,6 +198,19 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
       };
       if (input.fruitStatus != null) {
         body['fruit_status'] = input.fruitStatus!.toApi();
+      }
+      if (input.items != null) {
+        body['items'] = [
+          for (final item in input.items!)
+            {
+              'name': item.name.trim(),
+              'amount_cents': item.amountCents,
+              'quantity': item.quantity,
+              'category': item.category.toApi(),
+              if (item.assignedToId != null && item.assignedToId!.isNotEmpty)
+                'assigned_to': item.assignedToId,
+            },
+        ];
       }
       final response = await _pb.send<Map<String, dynamic>>(
         '/api/trektrack/receipts/$id',
@@ -250,6 +295,7 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
         (payload['receipt'] as Map<String, dynamic>?) ?? payload;
     final rawParticipants =
         (payload['participants'] as List<dynamic>?) ?? const [];
+    final rawItems = (payload['items'] as List<dynamic>?) ?? const [];
 
     final participants = rawParticipants
         .whereType<Map<String, dynamic>>()
@@ -262,6 +308,24 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
             shareCents: (p['share_cents'] as num?)?.toInt() ?? 0,
           ),
         )
+        .toList();
+
+    final items = rawItems
+        .whereType<Map<String, dynamic>>()
+        .map((item) {
+          final assigned = (item['assigned_to'] as String? ?? '').trim();
+          return ReceiptItem(
+            id: item['id'] as String? ?? '',
+            receiptId: item['receipt'] as String? ?? '',
+            name: item['name'] as String? ?? '',
+            amountCents: (item['amount_cents'] as num?)?.toInt() ?? 0,
+            quantity: (item['quantity'] as num?)?.toInt() ?? 1,
+            category: ReceiptItemCategory.fromApi(
+              item['category'] as String? ?? 'lunch',
+            ),
+            assignedToId: assigned.isEmpty ? null : assigned,
+          );
+        })
         .toList();
 
     final dateRaw = receiptJson['date'] as String? ?? '';
@@ -284,6 +348,7 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
       createdBy: receiptJson['created_by'] as String? ?? '',
       updatedBy: receiptJson['updated_by'] as String? ?? '',
       participants: participants,
+      items: items,
     );
   }
 
@@ -321,6 +386,23 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
         )
         .toList();
 
+    final expandedItems = record.get<List<RecordModel>>(
+      'expand.receipt_items_via_receipt',
+      const [],
+    );
+    final items = expandedItems.map((item) {
+      final assigned = item.getStringValue('assigned_to').trim();
+      return ReceiptItem(
+        id: item.id,
+        receiptId: item.getStringValue('receipt'),
+        name: item.getStringValue('name'),
+        amountCents: item.getIntValue('amount_cents'),
+        quantity: item.getIntValue('quantity'),
+        category: ReceiptItemCategory.fromApi(item.getStringValue('category')),
+        assignedToId: assigned.isEmpty ? null : assigned,
+      );
+    }).toList();
+
     final dateRaw = record.getStringValue('date');
     final parsedDate = DateTime.tryParse(dateRaw) ?? DateTime.now();
 
@@ -345,6 +427,7 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
       createdBy: record.getStringValue('created_by'),
       updatedBy: record.getStringValue('updated_by'),
       participants: participants,
+      items: items,
     );
   }
 
