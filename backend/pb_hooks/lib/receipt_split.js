@@ -2,6 +2,7 @@
 
 const VALID_SOURCES = ["manual", "ocr", "ah_api"];
 const VALID_FRUIT_STATUSES = ["open", "reimbursed"];
+const VALID_ITEM_CATEGORIES = ["lunch", "fruit", "other"];
 
 function assertNonNegativeInt(value, fieldName) {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
@@ -53,6 +54,65 @@ function normalizeParticipants(rawParticipants) {
   }
 
   return normalized;
+}
+
+function applyPersonalExtras(normalizedParticipants, rawPersonalExtras) {
+  if (rawPersonalExtras === undefined || rawPersonalExtras === null) {
+    return normalizedParticipants;
+  }
+
+  const byMember = new Map();
+  for (const p of normalizedParticipants) {
+    byMember.set(p.member, p);
+  }
+
+  const entries = [];
+  if (Array.isArray(rawPersonalExtras)) {
+    for (const item of rawPersonalExtras) {
+      if (!item || typeof item !== "object") {
+        throw new BadRequestError("Ongeldige persoonlijke extra in personal_extras.");
+      }
+      const memberId = typeof item.member === "string" ? item.member.trim() : "";
+      const rawAmount =
+        item.personal_extra_cents !== undefined ? item.personal_extra_cents : item.amount_cents;
+      entries.push([memberId, rawAmount]);
+    }
+  } else if (typeof rawPersonalExtras === "object") {
+    for (const key of Object.keys(rawPersonalExtras)) {
+      entries.push([key.trim(), rawPersonalExtras[key]]);
+    }
+  } else {
+    throw new BadRequestError("personal_extras moet een object of lijst zijn.");
+  }
+
+  const seenInMap = new Set();
+  for (const [memberId, rawAmount] of entries) {
+    if (!memberId) {
+      throw new BadRequestError("Elke persoonlijke extra moet een geldig lid-ID hebben.");
+    }
+    const amount = assertNonNegativeInt(rawAmount, "personal_extra_cents");
+    if (seenInMap.has(memberId)) {
+      throw new BadRequestError("Persoonlijke extra mag niet dubbel worden opgegeven.");
+    }
+    seenInMap.add(memberId);
+
+    const participant = byMember.get(memberId);
+    if (!participant) {
+      throw new BadRequestError(
+        "Een persoonlijke extra kan alleen worden toegewezen aan een deelnemer."
+      );
+    }
+    if (participant.personal_extra_cents > 0 && amount > 0) {
+      throw new BadRequestError(
+        "Persoonlijke extra voor dezelfde deelnemer mag maar één keer worden opgegeven."
+      );
+    }
+    if (amount > 0) {
+      participant.personal_extra_cents = amount;
+    }
+  }
+
+  return normalizedParticipants;
 }
 
 function calculateLunchShares(lunchCents, normalizedParticipants) {
@@ -115,6 +175,58 @@ function assertActiveMember(app, memberId, roleLabel) {
   return userRecord;
 }
 
+function normalizeAndValidateItems(app, rawItems) {
+  if (rawItems === undefined || rawItems === null) {
+    return [];
+  }
+  if (!Array.isArray(rawItems)) {
+    throw new BadRequestError("items moet een lijst zijn.");
+  }
+
+  const normalized = [];
+  for (const entry of rawItems) {
+    if (!entry || typeof entry !== "object") {
+      throw new BadRequestError("Elk artikel in items moet een object zijn.");
+    }
+
+    const name = typeof entry.name === "string" ? entry.name.trim() : "";
+    if (!name) {
+      throw new BadRequestError("Elk artikel moet een naam hebben.");
+    }
+
+    const amountCents = assertNonNegativeInt(entry.amount_cents, "amount_cents");
+
+    const rawQuantity =
+      entry.quantity === undefined || entry.quantity === null ? 1 : entry.quantity;
+    if (typeof rawQuantity !== "number" || !Number.isInteger(rawQuantity) || rawQuantity < 1) {
+      throw new BadRequestError("quantity moet een geheel getal groter of gelijk aan 1 zijn.");
+    }
+
+    const category = typeof entry.category === "string" ? entry.category.trim() : "";
+    if (VALID_ITEM_CATEGORIES.indexOf(category) === -1) {
+      throw new BadRequestError("Categorie van artikel moet 'lunch', 'fruit' of 'other' zijn.");
+    }
+
+    const assignedTo =
+      entry.assigned_to === undefined || entry.assigned_to === null
+        ? ""
+        : String(entry.assigned_to).trim();
+    if (assignedTo !== "") {
+      assertActiveMember(app, assignedTo, "Toegewezen lid");
+    }
+
+    normalized.push({
+      name: name,
+      amount_cents: amountCents,
+      quantity: rawQuantity,
+      category: category,
+      assigned_to: assignedTo,
+    });
+  }
+
+  return normalized;
+}
+
 function validateAndPlanReceipt(app, body, authRecord, options) {
   const opts = options || {};
   const isAdmin = Boolean(opts.isSuperuser || (authRecord && authRecord.getString("role") === "admin"));
@@ -140,7 +252,10 @@ function validateAndPlanReceipt(app, body, authRecord, options) {
     throw new BadRequestError("Vul een lunchbedrag of fruitbedrag groter dan € 0,00 in.");
   }
 
-  const normalizedParticipants = normalizeParticipants(body.participants);
+  const normalizedParticipants = applyPersonalExtras(
+    normalizeParticipants(body.participants),
+    body.personal_extras
+  );
   for (const p of normalizedParticipants) {
     assertActiveMember(app, p.member, "Deelnemer");
   }
@@ -165,6 +280,20 @@ function validateAndPlanReceipt(app, body, authRecord, options) {
   const externalId =
     body.external_id === undefined || body.external_id === null ? "" : String(body.external_id).trim();
 
+  if (externalId !== "") {
+    let existing = null;
+    try {
+      existing = app.findFirstRecordByData("receipts", "external_id", externalId);
+    } catch (_) {
+      existing = null;
+    }
+    if (existing && existing.id !== opts.excludeReceiptId) {
+      throw new BadRequestError("Er bestaat al een bonnetje met dit external_id.");
+    }
+  }
+
+  const items = normalizeAndValidateItems(app, body.items);
+
   return {
     date: rawDate,
     payer: payerId,
@@ -175,6 +304,7 @@ function validateAndPlanReceipt(app, body, authRecord, options) {
     source: source,
     external_id: externalId,
     participants: shares,
+    items: items,
   };
 }
 
@@ -206,12 +336,27 @@ function serializeParticipant(record) {
   };
 }
 
+function serializeItem(record) {
+  return {
+    id: record.id,
+    receipt: record.getString("receipt"),
+    name: record.getString("name"),
+    amount_cents: record.getInt("amount_cents"),
+    quantity: record.getInt("quantity"),
+    category: record.getString("category"),
+    assigned_to: record.getString("assigned_to"),
+  };
+}
+
 module.exports = {
   assertNonNegativeInt,
   normalizeParticipants,
+  applyPersonalExtras,
   calculateLunchShares,
   assertActiveMember,
+  normalizeAndValidateItems,
   validateAndPlanReceipt,
   serializeReceipt,
   serializeParticipant,
+  serializeItem,
 };
