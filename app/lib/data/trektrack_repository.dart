@@ -39,6 +39,17 @@ abstract class TrekTrackRepository {
 
   Future<Receipt> createReceipt(CreateReceiptInput input);
 
+  Future<List<Receipt>> listReceipts({
+    String? month,
+    String? payerId,
+  });
+
+  Future<Receipt?> getReceipt(String id);
+
+  Future<Receipt> updateReceipt(String id, UpdateReceiptInput input);
+
+  Future<void> deleteReceipt(String id);
+
   Future<Receipt> uploadReceiptPhoto(String receiptId, ReceiptPhoto photo);
 
   Future<Receipt> deleteReceiptPhoto(String receiptId);

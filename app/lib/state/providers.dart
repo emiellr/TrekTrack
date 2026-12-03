@@ -6,6 +6,7 @@ import '../data/receipt_photo_picker.dart';
 import '../data/trektrack_repository.dart';
 import '../domain/member.dart';
 import '../domain/payer_selection.dart';
+import '../domain/receipt.dart';
 import '../domain/settlement.dart';
 
 const String _themeModeStorageKey = 'trektrack_theme_mode';
@@ -155,6 +156,36 @@ final FutureProvider<List<Member>> allMembersProvider =
       return nameCmp != 0 ? nameCmp : a.id.compareTo(b.id);
     });
   return sorted;
+});
+
+final FutureProvider<List<Receipt>> receiptsProvider =
+    FutureProvider<List<Receipt>>((ref) async {
+  final auth = ref.watch(authStateProvider);
+  if (auth.status != AuthStatus.authenticated) {
+    return const [];
+  }
+  ref.listen<AsyncValue<int>>(balanceChangesProvider, (_, next) {
+    if (next is AsyncData<int>) {
+      ref.invalidateSelf();
+    }
+  });
+  final repository = ref.watch(trekTrackRepositoryProvider);
+  return repository.listReceipts();
+});
+
+final receiptDetailProvider =
+    FutureProvider.family<Receipt?, String>((ref, receiptId) async {
+  final auth = ref.watch(authStateProvider);
+  if (auth.status != AuthStatus.authenticated) {
+    return null;
+  }
+  ref.listen<AsyncValue<int>>(balanceChangesProvider, (_, next) {
+    if (next is AsyncData<int>) {
+      ref.invalidateSelf();
+    }
+  });
+  final repository = ref.watch(trekTrackRepositoryProvider);
+  return repository.getReceipt(receiptId);
 });
 
 final FutureProvider<List<Settlement>> settlementsProvider =

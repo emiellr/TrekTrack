@@ -160,7 +160,7 @@ function calculateLunchShares(lunchCents, normalizedParticipants) {
   }));
 }
 
-function assertActiveMember(app, memberId, roleLabel) {
+function assertActiveMember(app, memberId, roleLabel, allowedArchivedIds) {
   if (typeof memberId !== "string" || !memberId.trim()) {
     throw new BadRequestError(`${roleLabel} is verplicht.`);
   }
@@ -173,7 +173,10 @@ function assertActiveMember(app, memberId, roleLabel) {
   if (!userRecord) {
     throw new BadRequestError(`${roleLabel} bestaat niet.`);
   }
-  if (userRecord.getBool("archived")) {
+  if (
+    userRecord.getBool("archived") &&
+    (!allowedArchivedIds || !allowedArchivedIds.has(userRecord.id))
+  ) {
     throw new BadRequestError(`${roleLabel} is gearchiveerd en kan niet worden gebruikt.`);
   }
   return userRecord;
@@ -234,6 +237,7 @@ function normalizeAndValidateItems(app, rawItems) {
 function validateAndPlanReceipt(app, body, authRecord, options) {
   const opts = options || {};
   const isAdmin = Boolean(opts.isSuperuser || (authRecord && authRecord.getString("role") === "admin"));
+  const allowedArchivedIds = opts.allowedArchivedMemberIds || null;
 
   const rawDate = typeof body.date === "string" ? body.date.trim() : "";
   if (!rawDate) {
@@ -241,7 +245,7 @@ function validateAndPlanReceipt(app, body, authRecord, options) {
   }
 
   const payerId = typeof body.payer === "string" ? body.payer.trim() : "";
-  assertActiveMember(app, payerId, "Betaler");
+  assertActiveMember(app, payerId, "Betaler", allowedArchivedIds);
 
   const lunchCents = assertNonNegativeInt(
     body.lunch_cents === undefined ? 0 : body.lunch_cents,
@@ -261,7 +265,7 @@ function validateAndPlanReceipt(app, body, authRecord, options) {
     body.personal_extras
   );
   for (const p of normalizedParticipants) {
-    assertActiveMember(app, p.member, "Deelnemer");
+    assertActiveMember(app, p.member, "Deelnemer", allowedArchivedIds);
   }
 
   const shares = calculateLunchShares(lunchCents, normalizedParticipants);
