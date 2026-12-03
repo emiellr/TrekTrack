@@ -219,7 +219,7 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
         SnackBar(content: Text(snackMessage)),
       );
       if (context.canPop()) {
-        context.pop();
+        context.pop(true);
       } else {
         context.go('/');
       }
