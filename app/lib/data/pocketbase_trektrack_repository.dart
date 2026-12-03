@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:pocketbase/pocketbase.dart';
 
+import '../domain/lunch_statistics.dart';
 import '../domain/member.dart';
 import '../domain/receipt.dart';
 import '../domain/settlement.dart';
@@ -301,6 +302,41 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
         ),
       );
     }
+  }
+
+  @override
+  Future<LunchStatistics> getLunchStatistics() async {
+    final results = await Future.wait([
+      _pb.collection('lunch_overview_statistics').getFullList(),
+      _pb.collection('lunch_statistics').getFullList(sort: '-times_paid,name'),
+    ]);
+    final overviewRecords = results[0];
+    final memberRecords = results[1];
+
+    final overview = overviewRecords.isNotEmpty ? overviewRecords.first : null;
+    final memberStats = memberRecords
+        .map(
+          (record) => MemberLunchStatistic(
+            memberId: record.id,
+            memberName: record.getStringValue('name'),
+            archived: record.getBoolValue('archived'),
+            timesPaid: record.getIntValue('times_paid'),
+            totalLunchPaidCents: record.getIntValue('total_lunch_paid_cents'),
+            lunchParticipations: record.getIntValue('lunch_participations'),
+            totalLunchShareCents: record.getIntValue('total_lunch_share_cents'),
+            avgLunchCostCents: record.getIntValue('avg_lunch_cost_cents'),
+          ),
+        )
+        .toList();
+
+    return LunchStatistics(
+      totalLunchRuns: overview?.getIntValue('total_lunch_runs') ?? 0,
+      totalLunchCents: overview?.getIntValue('total_lunch_cents') ?? 0,
+      totalParticipations: overview?.getIntValue('total_participations') ?? 0,
+      avgCostPerParticipantCents:
+          overview?.getIntValue('avg_cost_per_participant_cents') ?? 0,
+      memberStats: memberStats,
+    );
   }
 
   @override

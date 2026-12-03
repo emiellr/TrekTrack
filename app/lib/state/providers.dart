@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/receipt_photo_picker.dart';
 import '../data/trektrack_repository.dart';
+import '../domain/lunch_statistics.dart';
 import '../domain/member.dart';
 import '../domain/payer_selection.dart';
 import '../domain/settlement.dart';
@@ -170,6 +171,21 @@ final FutureProvider<List<Settlement>> settlementsProvider =
   });
   final repository = ref.watch(trekTrackRepositoryProvider);
   return repository.listSettlements();
+});
+
+final FutureProvider<LunchStatistics> lunchStatisticsProvider =
+    FutureProvider<LunchStatistics>((ref) async {
+  final auth = ref.watch(authStateProvider);
+  if (auth.status != AuthStatus.authenticated) {
+    return const LunchStatistics.empty();
+  }
+  ref.listen<AsyncValue<int>>(balanceChangesProvider, (_, next) {
+    if (next is AsyncData<int>) {
+      ref.invalidateSelf();
+    }
+  });
+  final repository = ref.watch(trekTrackRepositoryProvider);
+  return repository.getLunchStatistics();
 });
 
 class ThemeModeController extends StateNotifier<ThemeMode> {
