@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/trektrack_repository.dart';
 import '../domain/member.dart';
+import '../domain/payer_selection.dart';
 
 const String _themeModeStorageKey = 'trektrack_theme_mode';
 
@@ -124,13 +125,7 @@ final FutureProvider<List<Member>> activeMembersProvider =
   });
   final repository = ref.watch(trekTrackRepositoryProvider);
   final members = await repository.listActiveMembers();
-  final sorted = List<Member>.from(members)
-    ..sort((a, b) {
-      final cmp = a.balanceCents.compareTo(b.balanceCents);
-      if (cmp != 0) return cmp;
-      final nameCmp = a.name.toLowerCase().compareTo(b.name.toLowerCase());
-      return nameCmp != 0 ? nameCmp : a.id.compareTo(b.id);
-    });
+  final sorted = List<Member>.from(members)..sort(compareMembersForPayerTurn);
   return sorted;
 });
 
