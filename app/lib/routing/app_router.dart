@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../domain/receipt.dart';
 import '../state/providers.dart';
+import '../ui/screens/admin_screen.dart';
 import '../ui/screens/dashboard_screen.dart';
+import '../ui/screens/history_screen.dart';
 import '../ui/screens/login_screen.dart';
 import '../ui/screens/new_receipt_screen.dart';
 import '../ui/screens/placeholder_screen.dart';
@@ -87,11 +89,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/geschiedenis',
-            builder: (context, state) => const PlaceholderScreen(
-              title: 'Geschiedenis',
-              description:
-                  'Hier verschijnen binnenkort alle bonnetjes en verrekeningen.',
-            ),
+            builder: (context, state) => const HistoryScreen(),
           ),
           GoRoute(
             path: '/fruit',
@@ -103,11 +101,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/beheer',
-            builder: (context, state) => const PlaceholderScreen(
-              title: 'Beheer',
-              description:
-                  'Hier beheren beheerders binnenkort leden en verrekeningen.',
-            ),
+            builder: (context, state) => const AdminScreen(),
           ),
         ],
       ),

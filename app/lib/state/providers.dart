@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/trektrack_repository.dart';
 import '../domain/member.dart';
+import '../domain/settlement.dart';
 
 const String _themeModeStorageKey = 'trektrack_theme_mode';
 
@@ -132,6 +133,43 @@ final FutureProvider<List<Member>> activeMembersProvider =
       return nameCmp != 0 ? nameCmp : a.id.compareTo(b.id);
     });
   return sorted;
+});
+
+final FutureProvider<List<Member>> allMembersProvider =
+    FutureProvider<List<Member>>((ref) async {
+  final auth = ref.watch(authStateProvider);
+  if (auth.status != AuthStatus.authenticated) {
+    return const [];
+  }
+  ref.listen<AsyncValue<int>>(balanceChangesProvider, (_, next) {
+    if (next is AsyncData<int>) {
+      ref.invalidateSelf();
+    }
+  });
+  final repository = ref.watch(trekTrackRepositoryProvider);
+  final members = await repository.listAllMembers();
+  final sorted = List<Member>.from(members)
+    ..sort((a, b) {
+      if (a.archived != b.archived) return a.archived ? 1 : -1;
+      final nameCmp = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      return nameCmp != 0 ? nameCmp : a.id.compareTo(b.id);
+    });
+  return sorted;
+});
+
+final FutureProvider<List<Settlement>> settlementsProvider =
+    FutureProvider<List<Settlement>>((ref) async {
+  final auth = ref.watch(authStateProvider);
+  if (auth.status != AuthStatus.authenticated) {
+    return const [];
+  }
+  ref.listen<AsyncValue<int>>(balanceChangesProvider, (_, next) {
+    if (next is AsyncData<int>) {
+      ref.invalidateSelf();
+    }
+  });
+  final repository = ref.watch(trekTrackRepositoryProvider);
+  return repository.listSettlements();
 });
 
 class ThemeModeController extends StateNotifier<ThemeMode> {
