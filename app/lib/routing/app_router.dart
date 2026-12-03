@@ -5,9 +5,11 @@ import 'package:go_router/go_router.dart';
 import '../domain/receipt.dart';
 import '../state/providers.dart';
 import '../ui/screens/dashboard_screen.dart';
+import '../ui/screens/history_screen.dart';
 import '../ui/screens/login_screen.dart';
 import '../ui/screens/new_receipt_screen.dart';
 import '../ui/screens/placeholder_screen.dart';
+import '../ui/screens/receipt_detail_screen.dart';
 import '../ui/shell/app_shell.dart';
 
 class _AuthRouterRefresh extends ChangeNotifier {
@@ -75,6 +77,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               : null,
         ),
       ),
+      GoRoute(
+        path: '/geschiedenis/:id',
+        builder: (context, state) => ReceiptDetailScreen(
+          receiptId: state.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
+        path: '/geschiedenis/:id/bewerken',
+        builder: (context, state) => NewReceiptScreen(
+          editingReceiptId: state.pathParameters['id']!,
+        ),
+      ),
       ShellRoute(
         builder: (context, state, child) => AppShell(
           location: state.matchedLocation,
@@ -87,11 +101,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/geschiedenis',
-            builder: (context, state) => const PlaceholderScreen(
-              title: 'Geschiedenis',
-              description:
-                  'Hier verschijnen binnenkort alle bonnetjes en verrekeningen.',
-            ),
+            builder: (context, state) => const HistoryScreen(),
           ),
           GoRoute(
             path: '/fruit',

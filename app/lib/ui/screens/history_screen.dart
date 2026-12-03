@@ -1,0 +1,382 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../domain/currency.dart';
+import '../../domain/member.dart';
+import '../../domain/receipt.dart';
+import '../../state/providers.dart';
+
+const List<String> _dutchMonthNames = [
+  'januari',
+  'februari',
+  'maart',
+  'april',
+  'mei',
+  'juni',
+  'juli',
+  'augustus',
+  'september',
+  'oktober',
+  'november',
+  'december',
+];
+
+String _monthKey(DateTime date) {
+  return '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}';
+}
+
+String formatDutchMonth(String monthKey) {
+  final parts = monthKey.split('-');
+  if (parts.length != 2) return monthKey;
+  final year = int.tryParse(parts[0]);
+  final month = int.tryParse(parts[1]);
+  if (year == null || month == null || month < 1 || month > 12) {
+    return monthKey;
+  }
+  return '${_dutchMonthNames[month - 1]} $year';
+}
+
+class HistoryScreen extends ConsumerStatefulWidget {
+  const HistoryScreen({super.key});
+
+  @override
+  ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
+}
+
+class _HistoryScreenState extends ConsumerState<HistoryScreen> {
+  String? _selectedMonth;
+  String? _selectedPayerId;
+
+  static final DateFormat _nlDateFormat = DateFormat('dd-MM-yyyy');
+
+  @override
+  Widget build(BuildContext context) {
+    final receiptsAsync = ref.watch(receiptsProvider);
+    final membersAsync = ref.watch(allMembersProvider);
+    final theme = Theme.of(context);
+
+    final members = membersAsync.valueOrNull ?? const <Member>[];
+    final membersById = <String, Member>{
+      for (final m in members) m.id: m,
+    };
+
+    return Scaffold(
+      floatingActionButton: FloatingActionButton.extended(
+        key: const Key('history-new-receipt-button'),
+        onPressed: () => context.push('/bonnetje/nieuw'),
+        icon: const Icon(Icons.add),
+        label: const Text('Nieuw bonnetje'),
+      ),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          ref.invalidate(receiptsProvider);
+          ref.invalidate(allMembersProvider);
+          await ref.read(receiptsProvider.future);
+        },
+        child: receiptsAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (_, _) => ListView(
+            padding: const EdgeInsets.all(24),
+            children: [
+              Text(
+                'Kan geschiedenis niet laden.',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.tonal(
+                onPressed: () => ref.invalidate(receiptsProvider),
+                child: const Text('Opnieuw proberen'),
+              ),
+            ],
+          ),
+          data: (allReceipts) {
+            // Available months sorted newest-first
+            final availableMonths = <String>{
+              for (final r in allReceipts) _monthKey(r.date),
+            }.toList()
+              ..sort((a, b) => b.compareTo(a));
+
+            final activeMonth =
+                _selectedMonth != null && availableMonths.contains(_selectedMonth)
+                    ? _selectedMonth
+                    : null;
+
+            final payerOptions = List<Member>.from(members)
+              ..sort((a, b) =>
+                  a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+            final activePayerId = _selectedPayerId != null &&
+                    payerOptions.any((m) => m.id == _selectedPayerId)
+                ? _selectedPayerId
+                : null;
+
+            final filtered = allReceipts.where((r) {
+              if (activeMonth != null && _monthKey(r.date) != activeMonth) {
+                return false;
+              }
+              if (activePayerId != null && r.payerId != activePayerId) {
+                return false;
+              }
+              return true;
+            }).toList();
+
+            final hasFilters = activeMonth != null || activePayerId != null;
+
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+              children: [
+                // Filter bar
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 220,
+                      child: InputDecorator(
+                        decoration: const InputDecoration(
+                          labelText: 'Maand',
+                          border: OutlineInputBorder(),
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 4,
+                          ),
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String?>(
+                            key: const Key('history-month-filter'),
+                            isExpanded: true,
+                            value: activeMonth,
+                            items: [
+                              const DropdownMenuItem<String?>(
+                                value: null,
+                                child: Text('Alle maanden'),
+                              ),
+                              for (final m in availableMonths)
+                                DropdownMenuItem<String?>(
+                                  value: m,
+                                  child: Text(formatDutchMonth(m)),
+                                ),
+                            ],
+                            onChanged: (value) {
+                              setState(() {
+                                _selectedMonth = value;
+                              });
+                            },
+                          ),
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 220,
+                      child: InputDecorator(
+                        decoration: const InputDecoration(
+                          labelText: 'Betaler',
+                          border: OutlineInputBorder(),
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 4,
+                          ),
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String?>(
+                            key: const Key('history-payer-filter'),
+                            isExpanded: true,
+                            value: activePayerId,
+                            items: [
+                              const DropdownMenuItem<String?>(
+                                value: null,
+                                child: Text('Alle betalers'),
+                              ),
+                              for (final member in payerOptions)
+                                DropdownMenuItem<String?>(
+                                  value: member.id,
+                                  child: Text(member.name),
+                                ),
+                            ],
+                            onChanged: (value) {
+                              setState(() {
+                                _selectedPayerId = value;
+                              });
+                            },
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (hasFilters)
+                      TextButton.icon(
+                        key: const Key('history-clear-filters'),
+                        onPressed: () {
+                          setState(() {
+                            _selectedMonth = null;
+                            _selectedPayerId = null;
+                          });
+                        },
+                        icon: const Icon(Icons.clear),
+                        label: const Text('Filters wissen'),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                if (allReceipts.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 48),
+                    child: Center(
+                      child: Text('Nog geen bonnetjes vastgelegd.'),
+                    ),
+                  )
+                else if (filtered.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 48),
+                    child: Center(
+                      child: Text('Geen bonnetjes gevonden voor deze filters.'),
+                    ),
+                  )
+                else
+                  for (final receipt in filtered)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _ReceiptHistoryCard(
+                        receipt: receipt,
+                        payerName:
+                            membersById[receipt.payerId]?.name ?? 'Onbekend',
+                        formattedDate: _nlDateFormat.format(receipt.date),
+                        onTap: () =>
+                            context.push('/geschiedenis/${receipt.id}'),
+                      ),
+                    ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _ReceiptHistoryCard extends StatelessWidget {
+  const _ReceiptHistoryCard({
+    required this.receipt,
+    required this.payerName,
+    required this.formattedDate,
+    required this.onTap,
+  });
+
+  final Receipt receipt;
+  final String payerName;
+  final String formattedDate;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isReimbursed = receipt.fruitStatus == ReceiptFruitStatus.reimbursed;
+
+    final subtitleParts = <String>[
+      formattedDate,
+      if (receipt.lunchCents > 0)
+        '${receipt.participants.length} ${receipt.participants.length == 1 ? 'deelnemer' : 'deelnemers'}'
+      else
+        'Alleen fruit',
+      if (receipt.note.isNotEmpty) receipt.note,
+    ];
+
+    return Card(
+      key: Key('receipt-tile-${receipt.id}'),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              CircleAvatar(
+                backgroundColor: isReimbursed
+                    ? theme.colorScheme.secondaryContainer
+                    : theme.colorScheme.primaryContainer,
+                child: Icon(
+                  isReimbursed ? Icons.lock_outline : Icons.receipt_long_outlined,
+                  color: isReimbursed
+                      ? theme.colorScheme.onSecondaryContainer
+                      : theme.colorScheme.onPrimaryContainer,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            payerName,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (isReimbursed)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.secondaryContainer,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              'Vergoed',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.onSecondaryContainer,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitleParts.join(' • '),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (receipt.lunchCents > 0)
+                    Text(
+                      'Lunch ${formatEuro(receipt.lunchCents)}',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  if (receipt.fruitCents > 0)
+                    Text(
+                      'Fruit ${formatEuro(receipt.fruitCents)}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.tertiary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

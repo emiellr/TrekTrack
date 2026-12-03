@@ -25,7 +25,20 @@ abstract class TrekTrackRepository {
 
   Future<List<Member>> listActiveMembers();
 
+  Future<List<Member>> listAllMembers();
+
   Future<Receipt> createReceipt(CreateReceiptInput input);
+
+  Future<List<Receipt>> listReceipts({
+    String? month,
+    String? payerId,
+  });
+
+  Future<Receipt?> getReceipt(String id);
+
+  Future<Receipt> updateReceipt(String id, UpdateReceiptInput input);
+
+  Future<void> deleteReceipt(String id);
 
   /// Emits an event whenever backend changes affect member Lunch Balances
   /// (e.g. a Receipt is created, updated, or deleted).

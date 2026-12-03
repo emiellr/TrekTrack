@@ -9,9 +9,16 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
     List<Member> members = const [],
     Map<String, String> passwordsByEmail = const {},
     Member? initialSession,
+    List<Receipt> initialReceipts = const [],
   })  : _members = List<Member>.from(members),
         _passwordsByEmail = Map<String, String>.from(passwordsByEmail),
-        _currentMember = initialSession;
+        _currentMember = initialSession {
+    for (final r in initialReceipts) {
+      _receipts.add(r);
+      _applyBalanceDelta(r, sign: 1);
+    }
+    _nextReceiptSeq = _receipts.length + 1;
+  }
 
   final List<Member> _members;
   final Map<String, String> _passwordsByEmail;
@@ -69,6 +76,16 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
         return nameCmp != 0 ? nameCmp : a.id.compareTo(b.id);
       });
     return active;
+  }
+
+  @override
+  Future<List<Member>> listAllMembers() async {
+    if (_currentMember == null) {
+      throw const AuthException('Niet ingelogd.');
+    }
+    final all = List<Member>.from(_members)
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return all;
   }
 
   @override
@@ -161,6 +178,226 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
     }
 
     return receipt;
+  }
+
+  @override
+  Future<List<Receipt>> listReceipts({
+    String? month,
+    String? payerId,
+  }) async {
+    if (_currentMember == null) {
+      throw const AuthException('Niet ingelogd.');
+    }
+    final filtered = _receipts.where((r) {
+      if (month != null && month.isNotEmpty) {
+        final key =
+            '${r.date.year.toString().padLeft(4, '0')}-${r.date.month.toString().padLeft(2, '0')}';
+        if (key != month) return false;
+      }
+      if (payerId != null && payerId.isNotEmpty && r.payerId != payerId) {
+        return false;
+      }
+      return true;
+    }).toList();
+
+    // Reverse chronological order (newest date first, tie-break by newest insertion)
+    final indexMap = <String, int>{
+      for (var i = 0; i < _receipts.length; i++) _receipts[i].id: i,
+    };
+    filtered.sort((a, b) {
+      final aDate = DateTime(a.date.year, a.date.month, a.date.day);
+      final bDate = DateTime(b.date.year, b.date.month, b.date.day);
+      final cmp = bDate.compareTo(aDate);
+      if (cmp != 0) return cmp;
+      return (indexMap[b.id] ?? 0).compareTo(indexMap[a.id] ?? 0);
+    });
+    return filtered;
+  }
+
+  @override
+  Future<Receipt?> getReceipt(String id) async {
+    if (_currentMember == null) {
+      throw const AuthException('Niet ingelogd.');
+    }
+    for (final r in _receipts) {
+      if (r.id == id) return r;
+    }
+    return null;
+  }
+
+  @override
+  Future<Receipt> updateReceipt(String id, UpdateReceiptInput input) async {
+    if (_currentMember == null) {
+      throw const AuthException('Niet ingelogd.');
+    }
+    final existingIdx = _receipts.indexWhere((r) => r.id == id);
+    if (existingIdx == -1) {
+      throw const ReceiptException('Bonnetje niet gevonden.');
+    }
+    final existing = _receipts[existingIdx];
+    final isAdmin = _currentMember!.isAdmin;
+
+    if (existing.fruitStatus == ReceiptFruitStatus.reimbursed && !isAdmin) {
+      throw const ReceiptException(
+        'Dit bonnetje is vergrendeld omdat de fruitvergoeding al is vergoed. Alleen een beheerder kan het wijzigen.',
+      );
+    }
+
+    final nextFruitStatus = input.fruitStatus ?? existing.fruitStatus;
+    if (nextFruitStatus != existing.fruitStatus && !isAdmin) {
+      throw const ReceiptException(
+        'Alleen beheerders kunnen de fruitstatus wijzigen.',
+      );
+    }
+
+    if (input.lunchCents < 0 || input.fruitCents < 0) {
+      throw const ReceiptException('Bedragen mogen niet negatief zijn.');
+    }
+    if (input.lunchCents == 0 && input.fruitCents == 0) {
+      throw const ReceiptException(
+        'Vul een lunchbedrag of fruitbedrag groter dan € 0,00 in.',
+      );
+    }
+
+    final allowedArchivedIds = <String>{
+      existing.payerId,
+      for (final p in existing.participants) p.memberId,
+    };
+
+    final payerIndex = _members.indexWhere((m) => m.id == input.payerId);
+    if (payerIndex == -1 ||
+        (_members[payerIndex].archived &&
+            !allowedArchivedIds.contains(input.payerId))) {
+      throw const ReceiptException('Kies een actieve betaler.');
+    }
+
+    final uniqueIds = <String>{};
+    for (final pid in input.participantIds) {
+      if (!uniqueIds.add(pid)) {
+        throw const ReceiptException(
+          'Dezelfde deelnemer mag niet dubbel worden opgegeven.',
+        );
+      }
+      final idx = _members.indexWhere((m) => m.id == pid);
+      if (idx == -1 ||
+          (_members[idx].archived && !allowedArchivedIds.contains(pid))) {
+        throw const ReceiptException('Alle deelnemers moeten actief zijn.');
+      }
+    }
+
+    if (input.lunchCents > 0 && uniqueIds.isEmpty) {
+      throw const ReceiptException(
+        'Selecteer minimaal één deelnemer bij een lunchbedrag groter dan € 0,00.',
+      );
+    }
+
+    final sortedIds = uniqueIds.toList()..sort();
+    var totalPersonalExtras = 0;
+    for (final pid in sortedIds) {
+      final extra = input.personalExtrasByMemberId[pid] ?? 0;
+      if (extra < 0) {
+        throw const ReceiptException(
+          'Persoonlijke extra mag niet negatief zijn.',
+        );
+      }
+      totalPersonalExtras += extra;
+    }
+    if (totalPersonalExtras > input.lunchCents) {
+      throw const ReceiptException(
+        "Persoonlijke extra's mogen samen niet hoger zijn dan het lunchbedrag.",
+      );
+    }
+
+    final participants = <ReceiptParticipant>[];
+    if (sortedIds.isNotEmpty) {
+      final sharedPool = input.lunchCents - totalPersonalExtras;
+      final baseShare = sharedPool ~/ sortedIds.length;
+      final remainder = sharedPool % sortedIds.length;
+      for (var i = 0; i < sortedIds.length; i++) {
+        final pid = sortedIds[i];
+        final extra = input.personalExtrasByMemberId[pid] ?? 0;
+        final share = baseShare + (i < remainder ? 1 : 0) + extra;
+        participants.add(
+          ReceiptParticipant(
+            id: '${id}_p$i',
+            receiptId: id,
+            memberId: pid,
+            personalExtraCents: extra,
+            shareCents: share,
+          ),
+        );
+      }
+    }
+
+    final updated = Receipt(
+      id: existing.id,
+      date: input.date,
+      payerId: input.payerId,
+      lunchCents: input.lunchCents,
+      fruitCents: input.fruitCents,
+      fruitStatus: nextFruitStatus,
+      note: input.note.trim(),
+      source: existing.source,
+      externalId: existing.externalId,
+      photoUrl: existing.photoUrl,
+      createdBy: existing.createdBy,
+      updatedBy: _currentMember!.id,
+      participants: participants,
+    );
+
+    // Reverse old receipt impact and apply updated receipt impact
+    _applyBalanceDelta(existing, sign: -1);
+    _applyBalanceDelta(updated, sign: 1);
+    _receipts[existingIdx] = updated;
+
+    if (!_balanceChangesController.isClosed) {
+      _balanceChangesController.add(null);
+    }
+
+    return updated;
+  }
+
+  @override
+  Future<void> deleteReceipt(String id) async {
+    if (_currentMember == null) {
+      throw const AuthException('Niet ingelogd.');
+    }
+    final existingIdx = _receipts.indexWhere((r) => r.id == id);
+    if (existingIdx == -1) {
+      throw const ReceiptException('Bonnetje niet gevonden.');
+    }
+    final existing = _receipts[existingIdx];
+    if (existing.fruitStatus == ReceiptFruitStatus.reimbursed &&
+        !_currentMember!.isAdmin) {
+      throw const ReceiptException(
+        'Dit bonnetje is vergrendeld omdat de fruitvergoeding al is vergoed. Alleen een beheerder kan het verwijderen.',
+      );
+    }
+
+    _applyBalanceDelta(existing, sign: -1);
+    _receipts.removeAt(existingIdx);
+
+    if (!_balanceChangesController.isClosed) {
+      _balanceChangesController.add(null);
+    }
+  }
+
+  void _applyBalanceDelta(Receipt receipt, {required int sign}) {
+    final payerIdx = _members.indexWhere((m) => m.id == receipt.payerId);
+    if (payerIdx != -1) {
+      _members[payerIdx] = _members[payerIdx].copyWith(
+        balanceCents:
+            _members[payerIdx].balanceCents + sign * receipt.lunchCents,
+      );
+    }
+    for (final p in receipt.participants) {
+      final idx = _members.indexWhere((m) => m.id == p.memberId);
+      if (idx != -1) {
+        _members[idx] = _members[idx].copyWith(
+          balanceCents: _members[idx].balanceCents - sign * p.shareCents,
+        );
+      }
+    }
   }
 
   @override

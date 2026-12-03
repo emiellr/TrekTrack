@@ -60,6 +60,7 @@ class Receipt {
     required this.note,
     required this.source,
     this.externalId = '',
+    this.photoUrl,
     this.createdBy = '',
     this.updatedBy = '',
     this.participants = const [],
@@ -74,6 +75,7 @@ class Receipt {
   final String note;
   final ReceiptSource source;
   final String externalId;
+  final String? photoUrl;
   final String createdBy;
   final String updatedBy;
   final List<ReceiptParticipant> participants;
@@ -94,6 +96,28 @@ class CreateReceiptInput {
   final List<String> participantIds;
   final int lunchCents;
   final int fruitCents;
+  final String note;
+}
+
+class UpdateReceiptInput {
+  const UpdateReceiptInput({
+    required this.date,
+    required this.payerId,
+    required this.participantIds,
+    this.personalExtrasByMemberId = const {},
+    required this.lunchCents,
+    this.fruitCents = 0,
+    this.fruitStatus,
+    this.note = '',
+  });
+
+  final DateTime date;
+  final String payerId;
+  final List<String> participantIds;
+  final Map<String, int> personalExtrasByMemberId;
+  final int lunchCents;
+  final int fruitCents;
+  final ReceiptFruitStatus? fruitStatus;
   final String note;
 }
 

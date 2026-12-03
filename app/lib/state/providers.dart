@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/trektrack_repository.dart';
 import '../domain/member.dart';
+import '../domain/receipt.dart';
 
 const String _themeModeStorageKey = 'trektrack_theme_mode';
 
@@ -132,6 +133,54 @@ final FutureProvider<List<Member>> activeMembersProvider =
       return nameCmp != 0 ? nameCmp : a.id.compareTo(b.id);
     });
   return sorted;
+});
+
+final FutureProvider<List<Member>> allMembersProvider =
+    FutureProvider<List<Member>>((ref) async {
+  final auth = ref.watch(authStateProvider);
+  if (auth.status != AuthStatus.authenticated) {
+    return const [];
+  }
+  ref.listen<AsyncValue<int>>(balanceChangesProvider, (_, next) {
+    if (next is AsyncData<int>) {
+      ref.invalidateSelf();
+    }
+  });
+  final repository = ref.watch(trekTrackRepositoryProvider);
+  final members = await repository.listAllMembers();
+  final sorted = List<Member>.from(members)
+    ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  return sorted;
+});
+
+final FutureProvider<List<Receipt>> receiptsProvider =
+    FutureProvider<List<Receipt>>((ref) async {
+  final auth = ref.watch(authStateProvider);
+  if (auth.status != AuthStatus.authenticated) {
+    return const [];
+  }
+  ref.listen<AsyncValue<int>>(balanceChangesProvider, (_, next) {
+    if (next is AsyncData<int>) {
+      ref.invalidateSelf();
+    }
+  });
+  final repository = ref.watch(trekTrackRepositoryProvider);
+  return repository.listReceipts();
+});
+
+final receiptDetailProvider =
+    FutureProvider.family<Receipt?, String>((ref, receiptId) async {
+  final auth = ref.watch(authStateProvider);
+  if (auth.status != AuthStatus.authenticated) {
+    return null;
+  }
+  ref.listen<AsyncValue<int>>(balanceChangesProvider, (_, next) {
+    if (next is AsyncData<int>) {
+      ref.invalidateSelf();
+    }
+  });
+  final repository = ref.watch(trekTrackRepositoryProvider);
+  return repository.getReceipt(receiptId);
 });
 
 class ThemeModeController extends StateNotifier<ThemeMode> {
