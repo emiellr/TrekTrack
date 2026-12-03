@@ -8,6 +8,7 @@ import '../../domain/currency.dart';
 import '../../domain/member.dart';
 import '../../domain/receipt.dart';
 import '../../state/providers.dart';
+import '../widgets/receipt_photo_section.dart';
 
 class NewReceiptScreen extends ConsumerStatefulWidget {
   const NewReceiptScreen({
@@ -51,6 +52,7 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
   final Map<String, TextEditingController> _personalExtraControllers = {};
   final List<_ReceiptItemDraft> _itemDrafts = [];
   bool _itemsExpanded = false;
+  ReceiptPhoto? _selectedPhoto;
   bool _initializedFromMembers = false;
   bool _isSubmitting = false;
   String? _errorMessage;
@@ -58,7 +60,66 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
   static final DateFormat _nlDateFormat = DateFormat('dd-MM-yyyy');
 
   @override
+  void initState() {
+    super.initState();
+    _lunchController.addListener(_onAmountsChanged);
+    _fruitController.addListener(_onAmountsChanged);
+  }
+
+  void _onAmountsChanged() {
+    setState(() {});
+  }
+
+  int get _parsedLunchCents {
+    final raw = _lunchController.text.trim();
+    if (raw.isEmpty) return 0;
+    return parseEuroToCents(raw) ?? 0;
+  }
+
+  int get _parsedFruitCents {
+    final raw = _fruitController.text.trim();
+    if (raw.isEmpty) return 0;
+    return parseEuroToCents(raw) ?? 0;
+  }
+
+  bool get _shouldShowFruitPhotoReminder =>
+      _parsedFruitCents > 0 && _selectedPhoto == null;
+
+  bool get _isFruitOnly => _parsedLunchCents == 0 && _parsedFruitCents > 0;
+
+  Future<void> _pickPhoto({bool preferCamera = false}) async {
+    try {
+      final picker = ref.read(receiptPhotoPickerProvider);
+      final picked = await picker.pickPhoto(preferCamera: preferCamera);
+      if (picked != null && mounted) {
+        setState(() {
+          _selectedPhoto = picked;
+          _errorMessage = null;
+        });
+      }
+    } on ReceiptException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = e.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'Foto kiezen is mislukt. Probeer het opnieuw.';
+      });
+    }
+  }
+
+  void _removePhoto() {
+    setState(() {
+      _selectedPhoto = null;
+    });
+  }
+
+  @override
   void dispose() {
+    _lunchController.removeListener(_onAmountsChanged);
+    _fruitController.removeListener(_onAmountsChanged);
     _lunchController.dispose();
     _fruitController.dispose();
     _noteController.dispose();
@@ -257,18 +318,23 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
         CreateReceiptInput(
           date: _selectedDate,
           payerId: payerId,
-          participantIds: _selectedParticipantIds.toList(),
+          participantIds:
+              lunchCents > 0 ? _selectedParticipantIds.toList() : const [],
           lunchCents: lunchCents,
           fruitCents: fruitCents,
           note: _noteController.text.trim(),
           personalExtrasByMemberId: personalExtras,
           items: parsedItems,
+          photo: _selectedPhoto,
         ),
       );
       ref.invalidate(activeMembersProvider);
       if (!mounted) return;
+      final snackMessage = fruitCents > 0 && _selectedPhoto == null
+          ? 'Bonnetje opgeslagen. Tip: voeg later zo mogelijk een foto toe voor de fruitdeclaratie.'
+          : 'Bonnetje opgeslagen.';
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Bonnetje opgeslagen.')),
+        SnackBar(content: Text(snackMessage)),
       );
       if (context.canPop()) {
         context.pop(true);
@@ -490,6 +556,16 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
                     ],
                   ),
                   const SizedBox(height: 8),
+                  if (_isFruitOnly) ...[
+                    Text(
+                      'Alleen kantoorfruit: deelnemers zijn niet nodig en de lunchbalans verandert niet.',
+                      key: const Key('fruit-only-participants-hint'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -528,6 +604,21 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
                   _buildReceiptItemsSection(
                     theme: theme,
                     activeMembers: sortedAlphabetically,
+                  ),
+                  const SizedBox(height: 20),
+                  if (_shouldShowFruitPhotoReminder) ...[
+                    FruitPhotoReminderBanner(
+                      enabled: !_isSubmitting,
+                      onAddPhoto: () => _pickPhoto(preferCamera: false),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  // Optional receipt photo
+                  ReceiptPhotoSection(
+                    selectedPhoto: _selectedPhoto,
+                    enabled: !_isSubmitting,
+                    onPickPhoto: _pickPhoto,
+                    onRemovePhoto: _removePhoto,
                   ),
                   const SizedBox(height: 20),
                   // Optional note
