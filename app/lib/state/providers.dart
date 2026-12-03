@@ -6,6 +6,7 @@ import '../data/file_downloader.dart';
 import '../data/receipt_photo_picker.dart';
 import '../data/trektrack_repository.dart';
 import '../domain/fruit_reimbursement.dart';
+import '../domain/lunch_statistics.dart';
 import '../domain/member.dart';
 import '../domain/payer_selection.dart';
 import '../domain/receipt.dart';
@@ -241,6 +242,21 @@ final monthlyFruitReceiptsProvider =
   final repository = ref.watch(trekTrackRepositoryProvider);
   final receipts = await repository.listReceipts(month: month);
   return receipts.where((r) => r.fruitCents > 0).toList();
+});
+
+final FutureProvider<LunchStatistics> lunchStatisticsProvider =
+    FutureProvider<LunchStatistics>((ref) async {
+  final auth = ref.watch(authStateProvider);
+  if (auth.status != AuthStatus.authenticated) {
+    return const LunchStatistics.empty();
+  }
+  ref.listen<AsyncValue<int>>(balanceChangesProvider, (_, next) {
+    if (next is AsyncData<int>) {
+      ref.invalidateSelf();
+    }
+  });
+  final repository = ref.watch(trekTrackRepositoryProvider);
+  return repository.getLunchStatistics();
 });
 
 class ThemeModeController extends StateNotifier<ThemeMode> {

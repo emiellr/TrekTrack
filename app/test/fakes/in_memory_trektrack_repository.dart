@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:trektrack/data/trektrack_repository.dart';
 import 'package:trektrack/domain/fruit_reimbursement.dart';
+import 'package:trektrack/domain/lunch_statistics.dart';
 import 'package:trektrack/domain/member.dart';
 import 'package:trektrack/domain/receipt.dart';
 import 'package:trektrack/domain/settlement.dart';
@@ -828,6 +829,76 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
       status: status,
       updatedCount: updatedIds.length,
       updatedIds: updatedIds,
+    );
+  }
+
+  @override
+  Future<LunchStatistics> getLunchStatistics() async {
+    if (_currentMember == null) {
+      throw const AuthException('Niet ingelogd.');
+    }
+
+    final lunchReceipts = _receipts.where((r) => r.lunchCents > 0).toList();
+    var totalLunchCents = 0;
+    var totalParticipations = 0;
+    final timesPaidByMember = <String, int>{};
+    final paidCentsByMember = <String, int>{};
+    final participationsByMember = <String, int>{};
+    final shareCentsByMember = <String, int>{};
+
+    for (final receipt in lunchReceipts) {
+      totalLunchCents += receipt.lunchCents;
+      timesPaidByMember[receipt.payerId] =
+          (timesPaidByMember[receipt.payerId] ?? 0) + 1;
+      paidCentsByMember[receipt.payerId] =
+          (paidCentsByMember[receipt.payerId] ?? 0) + receipt.lunchCents;
+
+      for (final participant in receipt.participants) {
+        totalParticipations += 1;
+        participationsByMember[participant.memberId] =
+            (participationsByMember[participant.memberId] ?? 0) + 1;
+        shareCentsByMember[participant.memberId] =
+            (shareCentsByMember[participant.memberId] ?? 0) +
+                participant.shareCents;
+      }
+    }
+
+    final avgCostPerParticipantCents = totalParticipations > 0
+        ? (totalLunchCents / totalParticipations).round()
+        : 0;
+
+    final memberStats = _members.map((member) {
+      final timesPaid = timesPaidByMember[member.id] ?? 0;
+      final paidCents = paidCentsByMember[member.id] ?? 0;
+      final participations = participationsByMember[member.id] ?? 0;
+      final shareCents = shareCentsByMember[member.id] ?? 0;
+      final avgCost =
+          participations > 0 ? (shareCents / participations).round() : 0;
+      return MemberLunchStatistic(
+        memberId: member.id,
+        memberName: member.name,
+        archived: member.archived,
+        timesPaid: timesPaid,
+        totalLunchPaidCents: paidCents,
+        lunchParticipations: participations,
+        totalLunchShareCents: shareCents,
+        avgLunchCostCents: avgCost,
+      );
+    }).toList()
+      ..sort((a, b) {
+        final paidCmp = b.timesPaid.compareTo(a.timesPaid);
+        if (paidCmp != 0) return paidCmp;
+        final nameCmp =
+            a.memberName.toLowerCase().compareTo(b.memberName.toLowerCase());
+        return nameCmp != 0 ? nameCmp : a.memberId.compareTo(b.memberId);
+      });
+
+    return LunchStatistics(
+      totalLunchRuns: lunchReceipts.length,
+      totalLunchCents: totalLunchCents,
+      totalParticipations: totalParticipations,
+      avgCostPerParticipantCents: avgCostPerParticipantCents,
+      memberStats: memberStats,
     );
   }
 

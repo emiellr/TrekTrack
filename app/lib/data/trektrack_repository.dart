@@ -1,4 +1,5 @@
 import '../domain/fruit_reimbursement.dart';
+import '../domain/lunch_statistics.dart';
 import '../domain/member.dart';
 import '../domain/receipt.dart';
 import '../domain/settlement.dart';
@@ -69,6 +70,8 @@ abstract class TrekTrackRepository {
     String? memberId,
     String? month,
   });
+
+  Future<LunchStatistics> getLunchStatistics();
 
   /// Emits an event whenever backend changes affect member Lunch Balances
   /// or membership (Receipts, Settlements, or Members).
