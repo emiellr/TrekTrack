@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/file_downloader.dart';
 import '../data/receipt_photo_picker.dart';
 import '../data/trektrack_repository.dart';
+import '../domain/fruit_reimbursement.dart';
 import '../domain/lunch_statistics.dart';
 import '../domain/member.dart';
 import '../domain/payer_selection.dart';
@@ -13,6 +15,12 @@ import '../domain/settlement.dart';
 const String _themeModeStorageKey = 'trektrack_theme_mode';
 
 final sharedPreferencesProvider = Provider<SharedPreferences?>((ref) => null);
+
+final nowProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+final fileDownloaderProvider = Provider<FileDownloader>((ref) {
+  return createPlatformFileDownloader();
+});
 
 final receiptPhotoPickerProvider = Provider<ReceiptPhotoPicker>((ref) {
   return createPlatformReceiptPhotoPicker();
@@ -202,6 +210,38 @@ final FutureProvider<List<Settlement>> settlementsProvider =
   });
   final repository = ref.watch(trekTrackRepositoryProvider);
   return repository.listSettlements();
+});
+
+final monthlyFruitSummariesProvider =
+    FutureProvider.family<List<MonthlyFruitSummary>, String>(
+        (ref, month) async {
+  final auth = ref.watch(authStateProvider);
+  if (auth.status != AuthStatus.authenticated) {
+    return const [];
+  }
+  ref.listen<AsyncValue<int>>(balanceChangesProvider, (_, next) {
+    if (next is AsyncData<int>) {
+      ref.invalidateSelf();
+    }
+  });
+  final repository = ref.watch(trekTrackRepositoryProvider);
+  return repository.listMonthlyFruitSummaries(month);
+});
+
+final monthlyFruitReceiptsProvider =
+    FutureProvider.family<List<Receipt>, String>((ref, month) async {
+  final auth = ref.watch(authStateProvider);
+  if (auth.status != AuthStatus.authenticated) {
+    return const [];
+  }
+  ref.listen<AsyncValue<int>>(balanceChangesProvider, (_, next) {
+    if (next is AsyncData<int>) {
+      ref.invalidateSelf();
+    }
+  });
+  final repository = ref.watch(trekTrackRepositoryProvider);
+  final receipts = await repository.listReceipts(month: month);
+  return receipts.where((r) => r.fruitCents > 0).toList();
 });
 
 final FutureProvider<LunchStatistics> lunchStatisticsProvider =

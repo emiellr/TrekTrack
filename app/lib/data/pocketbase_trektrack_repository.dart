@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:pocketbase/pocketbase.dart';
 
+import '../domain/fruit_reimbursement.dart';
 import '../domain/lunch_statistics.dart';
 import '../domain/member.dart';
 import '../domain/receipt.dart';
@@ -408,6 +409,73 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
         ),
       );
     }
+  }
+
+  @override
+  Future<List<MonthlyFruitSummary>> listMonthlyFruitSummaries(
+    String month,
+  ) async {
+    final escapedMonth = month.replaceAll('"', '');
+    final records = await _pb.collection('monthly_fruit_summary').getFullList(
+          filter: 'month = "$escapedMonth"',
+          sort: 'member_name,member',
+        );
+    return records.map(_monthlyFruitSummaryFromRecord).toList();
+  }
+
+  @override
+  Future<MarkFruitReimbursementsResult> markFruitReimbursements({
+    required ReceiptFruitStatus status,
+    List<String>? receiptIds,
+    String? memberId,
+    String? month,
+  }) async {
+    final body = <String, dynamic>{
+      'status': status.toApi(),
+      'receipt_ids': ?receiptIds,
+      'member': ?memberId,
+      'month': ?month,
+    };
+
+    try {
+      final response = await _pb.send<Map<String, dynamic>>(
+        '/api/trektrack/fruit-reimbursements/mark',
+        method: 'POST',
+        body: body,
+      );
+      final rawIds = (response['updated_ids'] as List<dynamic>?) ?? const [];
+      return MarkFruitReimbursementsResult(
+        status: ReceiptFruitStatus.fromApi(
+          response['status'] as String? ?? status.toApi(),
+        ),
+        updatedCount: (response['updated_count'] as num?)?.toInt() ?? 0,
+        updatedIds: rawIds.whereType<String>().toList(),
+      );
+    } on ClientException catch (e) {
+      throw FruitReimbursementException(
+        _extractClientError(
+          e,
+          fallback: 'Bijwerken van fruitvergoeding-status is mislukt.',
+        ),
+      );
+    }
+  }
+
+  MonthlyFruitSummary _monthlyFruitSummaryFromRecord(RecordModel record) {
+    return MonthlyFruitSummary(
+      id: record.id,
+      month: record.getStringValue('month'),
+      memberId: record.getStringValue('member'),
+      memberName: record.getStringValue('member_name'),
+      memberEmail: record.getStringValue('member_email'),
+      memberArchived: record.getBoolValue('member_archived'),
+      openCents: record.getIntValue('open_cents'),
+      reimbursedCents: record.getIntValue('reimbursed_cents'),
+      totalCents: record.getIntValue('total_cents'),
+      openCount: record.getIntValue('open_count'),
+      reimbursedCount: record.getIntValue('reimbursed_count'),
+      receiptCount: record.getIntValue('receipt_count'),
+    );
   }
 
   @override

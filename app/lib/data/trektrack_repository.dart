@@ -1,3 +1,4 @@
+import '../domain/fruit_reimbursement.dart';
 import '../domain/lunch_statistics.dart';
 import '../domain/member.dart';
 import '../domain/receipt.dart';
@@ -60,6 +61,15 @@ abstract class TrekTrackRepository {
   Future<Settlement> createSettlement(CreateSettlementInput input);
 
   Future<void> deleteSettlement(String settlementId);
+
+  Future<List<MonthlyFruitSummary>> listMonthlyFruitSummaries(String month);
+
+  Future<MarkFruitReimbursementsResult> markFruitReimbursements({
+    required ReceiptFruitStatus status,
+    List<String>? receiptIds,
+    String? memberId,
+    String? month,
+  });
 
   Future<LunchStatistics> getLunchStatistics();
 
