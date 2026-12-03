@@ -8,6 +8,7 @@ routerAdd(
       validateAndPlanReceipt,
       serializeReceipt,
       serializeParticipant,
+      serializeItem,
     } = require(`${__hooks}/lib/receipt_split.js`);
 
     const info = e.requestInfo();
@@ -15,6 +16,7 @@ routerAdd(
 
     let createdReceipt = null;
     const createdParticipants = [];
+    const createdItems = [];
 
     e.app.runInTransaction((txApp) => {
       const plan = validateAndPlanReceipt(txApp, body, e.auth, {
@@ -23,6 +25,7 @@ routerAdd(
 
       const receiptsCollection = txApp.findCollectionByNameOrId("receipts");
       const participantsCollection = txApp.findCollectionByNameOrId("receipt_participants");
+      const itemsCollection = txApp.findCollectionByNameOrId("receipt_items");
 
       const authId = e.auth && !e.hasSuperuserAuth() ? e.auth.id : "";
 
@@ -51,35 +54,49 @@ routerAdd(
         txApp.save(participantRecord);
         createdParticipants.push(participantRecord);
       }
+
+      for (const item of plan.items) {
+        const itemRecord = new Record(itemsCollection, {
+          receipt: receiptRecord.id,
+          name: item.name,
+          amount_cents: item.amount_cents,
+          quantity: item.quantity,
+          category: item.category,
+          assigned_to: item.assigned_to,
+        });
+        txApp.save(itemRecord);
+        createdItems.push(itemRecord);
+      }
     });
 
     return e.json(201, {
       receipt: serializeReceipt(createdReceipt),
       participants: createdParticipants.map(serializeParticipant),
+      items: createdItems.map(serializeItem),
     });
   },
   $apis.requireAuth()
 );
 
-// Guard direct collection writes on receipts & receipt_participants so invariants
+// Guard direct collection writes on receipts, receipt_participants & receipt_items so invariants
 // cannot be bypassed outside the atomic /api/trektrack/receipts endpoint.
 onRecordCreateRequest((e) => {
   if (!e.hasSuperuserAuth()) {
     throw new ForbiddenError("Gebruik POST /api/trektrack/receipts om bonnetjes aan te maken.");
   }
   e.next();
-}, "receipts", "receipt_participants");
+}, "receipts", "receipt_participants", "receipt_items");
 
 onRecordUpdateRequest((e) => {
   if (!e.hasSuperuserAuth()) {
     throw new ForbiddenError("Direct bewerken van deze collectie is niet toegestaan.");
   }
   e.next();
-}, "receipts", "receipt_participants");
+}, "receipts", "receipt_participants", "receipt_items");
 
 onRecordDeleteRequest((e) => {
   if (!e.hasSuperuserAuth()) {
     throw new ForbiddenError("Direct verwijderen uit deze collectie is niet toegestaan.");
   }
   e.next();
-}, "receipts", "receipt_participants");
+}, "receipts", "receipt_participants", "receipt_items");

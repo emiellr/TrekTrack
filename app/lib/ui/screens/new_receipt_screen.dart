@@ -21,6 +21,25 @@ class NewReceiptScreen extends ConsumerStatefulWidget {
   ConsumerState<NewReceiptScreen> createState() => _NewReceiptScreenState();
 }
 
+class _ReceiptItemDraft {
+  _ReceiptItemDraft()
+      : nameController = TextEditingController(),
+        amountController = TextEditingController(),
+        quantityController = TextEditingController(text: '1');
+
+  final TextEditingController nameController;
+  final TextEditingController amountController;
+  final TextEditingController quantityController;
+  ReceiptItemCategory category = ReceiptItemCategory.lunch;
+  String? assignedToId;
+
+  void dispose() {
+    nameController.dispose();
+    amountController.dispose();
+    quantityController.dispose();
+  }
+}
+
 class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
   final _lunchController = TextEditingController();
   final _fruitController = TextEditingController();
@@ -29,6 +48,9 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
   DateTime _selectedDate = DateTime.now();
   String? _selectedPayerId;
   final Set<String> _selectedParticipantIds = {};
+  final Map<String, TextEditingController> _personalExtraControllers = {};
+  final List<_ReceiptItemDraft> _itemDrafts = [];
+  bool _itemsExpanded = false;
   bool _initializedFromMembers = false;
   bool _isSubmitting = false;
   String? _errorMessage;
@@ -40,7 +62,45 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
     _lunchController.dispose();
     _fruitController.dispose();
     _noteController.dispose();
+    for (final controller in _personalExtraControllers.values) {
+      controller.dispose();
+    }
+    for (final draft in _itemDrafts) {
+      draft.dispose();
+    }
     super.dispose();
+  }
+
+  TextEditingController _extraControllerFor(String memberId) {
+    return _personalExtraControllers.putIfAbsent(
+      memberId,
+      TextEditingController.new,
+    );
+  }
+
+  void _clearExtraFor(String memberId) {
+    _personalExtraControllers[memberId]?.clear();
+  }
+
+  ({Map<String, int>? extras, String? error}) _parseSelectedPersonalExtras() {
+    final extras = <String, int>{};
+    for (final memberId in _selectedParticipantIds) {
+      final raw = _personalExtraControllers[memberId]?.text.trim() ?? '';
+      if (raw.isEmpty) {
+        continue;
+      }
+      final cents = parseEuroToCents(raw);
+      if (cents == null) {
+        return (
+          extras: null,
+          error: 'Vul een geldige niet-negatieve persoonlijke extra in (bijv. 2,50).',
+        );
+      }
+      if (cents > 0) {
+        extras[memberId] = cents;
+      }
+    }
+    return (extras: extras, error: null);
   }
 
   void _initializeDefaultsIfNeeded(List<Member> members) {
@@ -131,6 +191,62 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
       return;
     }
 
+    final parsedExtras = _parseSelectedPersonalExtras();
+    if (parsedExtras.error != null) {
+      setState(() {
+        _errorMessage = parsedExtras.error;
+      });
+      return;
+    }
+    final personalExtras = parsedExtras.extras ?? const <String, int>{};
+    final totalExtras = personalExtras.values.fold<int>(0, (sum, v) => sum + v);
+    if (totalExtras > lunchCents) {
+      setState(() {
+        _errorMessage =
+            "Persoonlijke extra's mogen samen niet hoger zijn dan het lunchbedrag.";
+      });
+      return;
+    }
+
+    final parsedItems = <CreateReceiptItemInput>[];
+    for (var i = 0; i < _itemDrafts.length; i++) {
+      final draft = _itemDrafts[i];
+      final name = draft.nameController.text.trim();
+      if (name.isEmpty) {
+        setState(() {
+          _errorMessage = 'Vul een productnaam in voor artikel ${i + 1}.';
+        });
+        return;
+      }
+      final amountRaw = draft.amountController.text.trim();
+      final amountCents = parseEuroToCents(amountRaw);
+      if (amountCents == null) {
+        setState(() {
+          _errorMessage =
+              'Vul een geldig niet-negatief bedrag in voor artikel ${i + 1}.';
+        });
+        return;
+      }
+      final qtyRaw = draft.quantityController.text.trim();
+      final quantity = qtyRaw.isEmpty ? 1 : int.tryParse(qtyRaw);
+      if (quantity == null || quantity < 1) {
+        setState(() {
+          _errorMessage =
+              'Vul een geldig aantal (minimaal 1) in voor artikel ${i + 1}.';
+        });
+        return;
+      }
+      parsedItems.add(
+        CreateReceiptItemInput(
+          name: name,
+          amountCents: amountCents,
+          quantity: quantity,
+          category: draft.category,
+          assignedToId: draft.assignedToId,
+        ),
+      );
+    }
+
     setState(() {
       _isSubmitting = true;
     });
@@ -145,6 +261,8 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
           lunchCents: lunchCents,
           fruitCents: fruitCents,
           note: _noteController.text.trim(),
+          personalExtrasByMemberId: personalExtras,
+          items: parsedItems,
         ),
       );
       ref.invalidate(activeMembersProvider);
@@ -297,6 +415,7 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
                     key: const Key('receipt-lunch-input'),
                     controller: _lunchController,
                     enabled: !_isSubmitting,
+                    onChanged: (_) => setState(() {}),
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                     inputFormatters: [
@@ -358,6 +477,9 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
                                 ? null
                                 : () {
                                     setState(() {
+                                      for (final id in _selectedParticipantIds) {
+                                        _clearExtraFor(id);
+                                      }
                                       _selectedParticipantIds.clear();
                                     });
                                   },
@@ -385,11 +507,27 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
                                       _selectedParticipantIds.add(member.id);
                                     } else {
                                       _selectedParticipantIds.remove(member.id);
+                                      _clearExtraFor(member.id);
                                     }
                                   });
                                 },
                         ),
                     ],
+                  ),
+                  if (_selectedParticipantIds.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    _buildSplitPreviewCard(
+                      theme: theme,
+                      selectedMembers: sortedAlphabetically
+                          .where((m) => _selectedParticipantIds.contains(m.id))
+                          .toList(),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  // Optional collapsible Receipt Items section
+                  _buildReceiptItemsSection(
+                    theme: theme,
+                    activeMembers: sortedAlphabetically,
                   ),
                   const SizedBox(height: 20),
                   // Optional note
@@ -423,6 +561,398 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildSplitPreviewCard({
+    required ThemeData theme,
+    required List<Member> selectedMembers,
+  }) {
+    final lunchRaw = _lunchController.text.trim();
+    final lunchCents = lunchRaw.isEmpty ? 0 : parseEuroToCents(lunchRaw);
+    final parsedExtras = _parseSelectedPersonalExtras();
+
+    LunchSplitPreview? preview;
+    String? previewWarning;
+
+    if (lunchCents == null) {
+      previewWarning = 'Vul een geldig lunchbedrag in voor de verdeling.';
+    } else if (parsedExtras.error != null) {
+      previewWarning = parsedExtras.error;
+    } else {
+      final extras = parsedExtras.extras ?? const <String, int>{};
+      final totalExtras = extras.values.fold<int>(0, (sum, v) => sum + v);
+      if (totalExtras > lunchCents) {
+        previewWarning =
+            "Persoonlijke extra's (${formatEuro(totalExtras)}) zijn hoger dan het lunchbedrag (${formatEuro(lunchCents)}).";
+      } else {
+        preview = calculateLunchSplit(
+          lunchCents: lunchCents,
+          participantIds: _selectedParticipantIds,
+          personalExtrasByMemberId: extras,
+        );
+      }
+    }
+
+    return Card.outlined(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              "Verdeling & persoonlijke extra's",
+              style: theme.textTheme.titleSmall,
+            ),
+            const SizedBox(height: 6),
+            if (preview != null)
+              Container(
+                key: const Key('shared-pool-summary'),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Gedeelde pot (${selectedMembers.length} deelnemers)',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    Text(
+                      formatEuro(preview.sharedPoolCents),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else if (previewWarning != null)
+              Container(
+                key: const Key('shared-pool-summary'),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.errorContainer,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  previewWarning,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onErrorContainer,
+                  ),
+                ),
+              ),
+            const SizedBox(height: 12),
+            for (var i = 0; i < selectedMembers.length; i++) ...[
+              if (i > 0) const Divider(height: 16),
+              _buildParticipantSplitRow(
+                theme: theme,
+                member: selectedMembers[i],
+                share: preview?.shareFor(selectedMembers[i].id),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildParticipantSplitRow({
+    required ThemeData theme,
+    required Member member,
+    required LunchSplitShare? share,
+  }) {
+    final controller = _extraControllerFor(member.id);
+    final subtitle = share == null
+        ? '—'
+        : share.personalExtraCents > 0
+            ? 'Gedeeld ${formatEuro(share.sharedPoolShareCents)} + extra ${formatEuro(share.personalExtraCents)}'
+            : 'Gedeelde pot ${formatEuro(share.sharedPoolShareCents)}';
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                member.name,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Text(
+                subtitle,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 112,
+          child: TextField(
+            key: Key('personal-extra-input-${member.id}'),
+            controller: controller,
+            enabled: !_isSubmitting,
+            onChanged: (_) => setState(() {}),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9.,€ ]')),
+            ],
+            decoration: const InputDecoration(
+              labelText: 'Extra',
+              hintText: '0,00',
+              prefixText: '€ ',
+              isDense: true,
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        SizedBox(
+          key: Key('participant-share-${member.id}'),
+          width: 76,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              share == null ? '—' : formatEuro(share.totalShareCents),
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildReceiptItemsSection({
+    required ThemeData theme,
+    required List<Member> activeMembers,
+  }) {
+    final title = _itemDrafts.isEmpty
+        ? 'Artikelen (optioneel)'
+        : 'Artikelen (${_itemDrafts.length})';
+
+    return Card.outlined(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ListTile(
+            key: const Key('receipt-items-toggle'),
+            leading: const Icon(Icons.receipt_long_outlined),
+            title: Text(title),
+            subtitle: const Text('Optionele uitsplitsing per product'),
+            trailing: Icon(
+              _itemsExpanded ? Icons.expand_less : Icons.expand_more,
+            ),
+            onTap: () {
+              setState(() {
+                _itemsExpanded = !_itemsExpanded;
+              });
+            },
+          ),
+          if (_itemsExpanded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < _itemDrafts.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 12),
+                    _buildReceiptItemCard(
+                      theme: theme,
+                      index: i,
+                      draft: _itemDrafts[i],
+                      activeMembers: activeMembers,
+                    ),
+                  ],
+                  if (_itemDrafts.isNotEmpty) const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    key: const Key('add-receipt-item-button'),
+                    onPressed: _isSubmitting
+                        ? null
+                        : () {
+                            setState(() {
+                              _itemDrafts.add(_ReceiptItemDraft());
+                            });
+                          },
+                    icon: const Icon(Icons.add),
+                    label: const Text('Artikel toevoegen'),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReceiptItemCard({
+    required ThemeData theme,
+    required int index,
+    required _ReceiptItemDraft draft,
+    required List<Member> activeMembers,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  key: Key('receipt-item-name-$index'),
+                  controller: draft.nameController,
+                  enabled: !_isSubmitting,
+                  decoration: const InputDecoration(
+                    labelText: 'Product',
+                    hintText: 'Bijv. Volkoren brood',
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                key: Key('remove-receipt-item-$index'),
+                tooltip: 'Artikel verwijderen',
+                onPressed: _isSubmitting
+                    ? null
+                    : () {
+                        setState(() {
+                          final removed = _itemDrafts.removeAt(index);
+                          removed.dispose();
+                        });
+                      },
+                icon: const Icon(Icons.delete_outline),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: TextField(
+                  key: Key('receipt-item-amount-$index'),
+                  controller: draft.amountController,
+                  enabled: !_isSubmitting,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.,€ ]')),
+                  ],
+                  decoration: const InputDecoration(
+                    labelText: 'Bedrag',
+                    hintText: '0,00',
+                    prefixText: '€ ',
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: TextField(
+                  key: Key('receipt-item-quantity-$index'),
+                  controller: draft.quantityController,
+                  enabled: !_isSubmitting,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                  ],
+                  decoration: const InputDecoration(
+                    labelText: 'Aantal',
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<ReceiptItemCategory>(
+                  key: Key('receipt-item-category-$index'),
+                  initialValue: draft.category,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Categorie',
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                  ),
+                  items: [
+                    for (final cat in ReceiptItemCategory.values)
+                      DropdownMenuItem<ReceiptItemCategory>(
+                        value: cat,
+                        child: Text(cat.dutchLabel),
+                      ),
+                  ],
+                  onChanged: _isSubmitting
+                      ? null
+                      : (value) {
+                          if (value != null) {
+                            setState(() {
+                              draft.category = value;
+                            });
+                          }
+                        },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: DropdownButtonFormField<String?>(
+                  key: Key('receipt-item-assigned-$index'),
+                  initialValue: draft.assignedToId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Voor (optioneel)',
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                  ),
+                  items: [
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('Niemand'),
+                    ),
+                    for (final member in activeMembers)
+                      DropdownMenuItem<String?>(
+                        value: member.id,
+                        child: Text(
+                          member.name,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: _isSubmitting
+                      ? null
+                      : (value) {
+                          setState(() {
+                            draft.assignedToId = value;
+                          });
+                        },
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

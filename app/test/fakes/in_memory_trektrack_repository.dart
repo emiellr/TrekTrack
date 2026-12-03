@@ -103,32 +103,65 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
       }
     }
 
-    if (input.lunchCents > 0 && uniqueIds.isEmpty) {
+    final externalId = input.externalId.trim();
+    if (externalId.isNotEmpty &&
+        _receipts.any((r) => r.externalId == externalId)) {
       throw const ReceiptException(
-        'Selecteer minimaal één deelnemer bij een lunchbedrag groter dan € 0,00.',
+        'Er bestaat al een bonnetje met dit external_id.',
       );
     }
 
-    final receiptId = 'r${_nextReceiptSeq++}';
-    final sortedIds = uniqueIds.toList()..sort();
-    final participants = <ReceiptParticipant>[];
+    final split = calculateLunchSplit(
+      lunchCents: input.lunchCents,
+      participantIds: uniqueIds,
+      personalExtrasByMemberId: input.personalExtrasByMemberId,
+    );
 
-    if (sortedIds.isNotEmpty) {
-      final baseShare = input.lunchCents ~/ sortedIds.length;
-      final remainder = input.lunchCents % sortedIds.length;
-      for (var i = 0; i < sortedIds.length; i++) {
-        final share = baseShare + (i < remainder ? 1 : 0);
-        participants.add(
-          ReceiptParticipant(
-            id: '${receiptId}_p$i',
-            receiptId: receiptId,
-            memberId: sortedIds[i],
-            personalExtraCents: 0,
-            shareCents: share,
-          ),
-        );
+    final receiptId = 'r${_nextReceiptSeq++}';
+    final items = <ReceiptItem>[];
+    for (var i = 0; i < input.items.length; i++) {
+      final item = input.items[i];
+      final trimmedName = item.name.trim();
+      if (trimmedName.isEmpty) {
+        throw const ReceiptException('Elk artikel moet een naam hebben.');
       }
+      if (item.amountCents < 0) {
+        throw const ReceiptException('Artikelbedrag mag niet negatief zijn.');
+      }
+      if (item.quantity < 1) {
+        throw const ReceiptException('Aantal moet minimaal 1 zijn.');
+      }
+      final assigned = item.assignedToId?.trim();
+      if (assigned != null && assigned.isNotEmpty) {
+        final idx = _members.indexWhere((m) => m.id == assigned);
+        if (idx == -1 || _members[idx].archived) {
+          throw const ReceiptException('Toegewezen lid moet actief zijn.');
+        }
+      }
+      items.add(
+        ReceiptItem(
+          id: '${receiptId}_i$i',
+          receiptId: receiptId,
+          name: trimmedName,
+          amountCents: item.amountCents,
+          quantity: item.quantity,
+          category: item.category,
+          assignedToId:
+              (assigned == null || assigned.isEmpty) ? null : assigned,
+        ),
+      );
     }
+
+    final participants = <ReceiptParticipant>[
+      for (var i = 0; i < split.shares.length; i++)
+        ReceiptParticipant(
+          id: '${receiptId}_p$i',
+          receiptId: receiptId,
+          memberId: split.shares[i].memberId,
+          personalExtraCents: split.shares[i].personalExtraCents,
+          shareCents: split.shares[i].totalShareCents,
+        ),
+    ];
 
     // Apply Lunch Balance delta (+lunchCents for payer, -shareCents for participants; fruit excluded).
     _members[payerIndex] = _members[payerIndex].copyWith(
@@ -149,10 +182,12 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
       fruitCents: input.fruitCents,
       fruitStatus: ReceiptFruitStatus.open,
       note: input.note.trim(),
-      source: ReceiptSource.manual,
+      source: input.source,
+      externalId: externalId,
       createdBy: _currentMember!.id,
       updatedBy: _currentMember!.id,
       participants: participants,
+      items: items,
     );
     _receipts.add(receipt);
 
