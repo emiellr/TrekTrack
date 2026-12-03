@@ -2,12 +2,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/receipt_photo_picker.dart';
 import '../data/trektrack_repository.dart';
 import '../domain/member.dart';
 
 const String _themeModeStorageKey = 'trektrack_theme_mode';
 
 final sharedPreferencesProvider = Provider<SharedPreferences?>((ref) => null);
+
+final receiptPhotoPickerProvider = Provider<ReceiptPhotoPicker>((ref) {
+  return createPlatformReceiptPhotoPicker();
+});
 
 final trekTrackRepositoryProvider = Provider<TrekTrackRepository>((ref) {
   throw UnimplementedError('trekTrackRepositoryProvider must be overridden');

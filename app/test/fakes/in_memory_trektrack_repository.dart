@@ -16,12 +16,15 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
   final List<Member> _members;
   final Map<String, String> _passwordsByEmail;
   final List<Receipt> _receipts = [];
+  final Map<String, ReceiptPhoto> _photosByReceiptId = {};
   final StreamController<void> _balanceChangesController =
       StreamController<void>.broadcast();
   Member? _currentMember;
   int _nextReceiptSeq = 1;
 
   List<Receipt> get receipts => List.unmodifiable(_receipts);
+
+  ReceiptPhoto? photoFor(String receiptId) => _photosByReceiptId[receiptId];
 
   @override
   Member? get currentMember => _currentMember;
@@ -113,7 +116,7 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
     final sortedIds = uniqueIds.toList()..sort();
     final participants = <ReceiptParticipant>[];
 
-    if (sortedIds.isNotEmpty) {
+    if (input.lunchCents > 0 && sortedIds.isNotEmpty) {
       final baseShare = input.lunchCents ~/ sortedIds.length;
       final remainder = input.lunchCents % sortedIds.length;
       for (var i = 0; i < sortedIds.length; i++) {
@@ -141,6 +144,14 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
       );
     }
 
+    final photoName = input.photo?.filename ?? '';
+    final photoUrl = photoName.isNotEmpty
+        ? '/api/files/receipts/$receiptId/${Uri.encodeComponent(photoName)}'
+        : '';
+    if (input.photo != null) {
+      _photosByReceiptId[receiptId] = input.photo!;
+    }
+
     final receipt = Receipt(
       id: receiptId,
       date: input.date,
@@ -148,6 +159,8 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
       lunchCents: input.lunchCents,
       fruitCents: input.fruitCents,
       fruitStatus: ReceiptFruitStatus.open,
+      photo: photoName,
+      photoUrl: photoUrl,
       note: input.note.trim(),
       source: ReceiptSource.manual,
       createdBy: _currentMember!.id,
@@ -161,6 +174,62 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
     }
 
     return receipt;
+  }
+
+  @override
+  Future<Receipt> uploadReceiptPhoto(
+    String receiptId,
+    ReceiptPhoto photo,
+  ) async {
+    if (_currentMember == null) {
+      throw const AuthException('Niet ingelogd.');
+    }
+    final idx = _receipts.indexWhere((r) => r.id == receiptId);
+    if (idx == -1) {
+      throw const ReceiptException('Bonnetje niet gevonden.');
+    }
+    final existing = _receipts[idx];
+    if (existing.fruitStatus == ReceiptFruitStatus.reimbursed &&
+        !_currentMember!.isAdmin) {
+      throw const ReceiptException(
+        'Dit bonnetje is al vergoed en kan alleen door een beheerder worden gewijzigd.',
+      );
+    }
+    _photosByReceiptId[receiptId] = photo;
+    final updated = existing.copyWith(
+      photo: photo.filename,
+      photoUrl:
+          '/api/files/receipts/$receiptId/${Uri.encodeComponent(photo.filename)}',
+      updatedBy: _currentMember!.id,
+    );
+    _receipts[idx] = updated;
+    return updated;
+  }
+
+  @override
+  Future<Receipt> deleteReceiptPhoto(String receiptId) async {
+    if (_currentMember == null) {
+      throw const AuthException('Niet ingelogd.');
+    }
+    final idx = _receipts.indexWhere((r) => r.id == receiptId);
+    if (idx == -1) {
+      throw const ReceiptException('Bonnetje niet gevonden.');
+    }
+    final existing = _receipts[idx];
+    if (existing.fruitStatus == ReceiptFruitStatus.reimbursed &&
+        !_currentMember!.isAdmin) {
+      throw const ReceiptException(
+        'Dit bonnetje is al vergoed en kan alleen door een beheerder worden gewijzigd.',
+      );
+    }
+    _photosByReceiptId.remove(receiptId);
+    final updated = existing.copyWith(
+      photo: '',
+      photoUrl: '',
+      updatedBy: _currentMember!.id,
+    );
+    _receipts[idx] = updated;
+    return updated;
   }
 
   @override

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:pocketbase/pocketbase.dart';
 
 import '../domain/member.dart';
@@ -87,13 +89,74 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
           'participants': input.participantIds,
         },
       );
-      return _receiptFromApiPayload(response);
+      final created = _receiptFromApiPayload(response);
+      if (input.photo != null) {
+        final withPhoto = await uploadReceiptPhoto(created.id, input.photo!);
+        return withPhoto.copyWith(participants: created.participants);
+      }
+      return created;
+    } on ReceiptException {
+      rethrow;
     } on ClientException catch (e) {
       final message = e.response['message'];
       if (message is String && message.isNotEmpty) {
         throw ReceiptException(message);
       }
       throw const ReceiptException('Opslaan van bonnetje is mislukt.');
+    }
+  }
+
+  @override
+  Future<Receipt> uploadReceiptPhoto(
+    String receiptId,
+    ReceiptPhoto photo,
+  ) async {
+    try {
+      final mediaType = _parseMediaType(photo.mimeType);
+      final response = await _pb.send<Map<String, dynamic>>(
+        '/api/trektrack/receipts/$receiptId/photo',
+        method: 'POST',
+        files: [
+          http.MultipartFile.fromBytes(
+            'photo',
+            photo.bytes,
+            filename: photo.filename,
+            contentType: mediaType,
+          ),
+        ],
+      );
+      return _receiptFromApiPayload(response);
+    } on ClientException catch (e) {
+      final message = e.response['message'];
+      if (message is String && message.isNotEmpty) {
+        throw ReceiptException(message);
+      }
+      throw const ReceiptException('Uploaden van bonnetjefoto is mislukt.');
+    }
+  }
+
+  @override
+  Future<Receipt> deleteReceiptPhoto(String receiptId) async {
+    try {
+      final response = await _pb.send<Map<String, dynamic>>(
+        '/api/trektrack/receipts/$receiptId/photo',
+        method: 'DELETE',
+      );
+      return _receiptFromApiPayload(response);
+    } on ClientException catch (e) {
+      final message = e.response['message'];
+      if (message is String && message.isNotEmpty) {
+        throw ReceiptException(message);
+      }
+      throw const ReceiptException('Verwijderen van bonnetjefoto is mislukt.');
+    }
+  }
+
+  MediaType _parseMediaType(String mimeType) {
+    try {
+      return MediaType.parse(mimeType);
+    } catch (_) {
+      return MediaType('image', 'jpeg');
     }
   }
 
@@ -165,6 +228,17 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
 
     final dateRaw = receiptJson['date'] as String? ?? '';
     final parsedDate = DateTime.tryParse(dateRaw) ?? DateTime.now();
+    final photo = receiptJson['photo'] as String? ?? '';
+    final rawPhotoUrl = receiptJson['photo_url'] as String? ?? '';
+    final resolvedPhotoUrl = rawPhotoUrl.isNotEmpty
+        ? _pb.buildURL(rawPhotoUrl).toString()
+        : photo.isNotEmpty
+            ? _pb
+                .buildURL(
+                  '/api/files/receipts/${receiptJson['id']}/${Uri.encodeComponent(photo)}',
+                )
+                .toString()
+            : '';
 
     return Receipt(
       id: receiptJson['id'] as String? ?? '',
@@ -175,6 +249,8 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
       fruitStatus: ReceiptFruitStatus.fromApi(
         receiptJson['fruit_status'] as String? ?? 'open',
       ),
+      photo: photo,
+      photoUrl: resolvedPhotoUrl,
       note: receiptJson['note'] as String? ?? '',
       source: ReceiptSource.fromApi(
         receiptJson['source'] as String? ?? 'manual',
