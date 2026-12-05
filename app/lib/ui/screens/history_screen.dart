@@ -9,6 +9,8 @@ import '../../domain/month_key.dart';
 import '../../domain/receipt.dart';
 import '../../domain/settlement.dart';
 import '../../state/providers.dart';
+import '../../theme/app_theme.dart';
+import '../shell/editorial_layout.dart';
 import '../widgets/settlements_list_section.dart';
 
 class HistoryScreen extends ConsumerStatefulWidget {
@@ -30,6 +32,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final settlementsAsync = ref.watch(settlementsProvider);
     final membersAsync = ref.watch(allMembersProvider);
     final theme = Theme.of(context);
+    final palette = context.editorialPalette;
+    final isDesktop = EditorialLayout.isDesktop(context);
 
     final members = membersAsync.valueOrNull ?? const <Member>[];
     final membersById = <String, Member>{
@@ -39,12 +43,26 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         settlementsAsync.valueOrNull ?? const <Settlement>[];
 
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        key: const Key('history-new-receipt-button'),
-        onPressed: () => context.push('/bonnetje/nieuw'),
-        icon: const Icon(Icons.add),
-        label: const Text('Nieuw bonnetje'),
-      ),
+      floatingActionButton: isDesktop
+          ? null
+          : FloatingActionButton.extended(
+              key: const Key('history-new-receipt-button'),
+              onPressed: () => context.push('/bonnetje/nieuw'),
+              backgroundColor: palette.spotlight,
+              foregroundColor: palette.onSpotlight,
+              elevation: 0,
+              focusElevation: 0,
+              hoverElevation: 0,
+              highlightElevation: 0,
+              shape: StadiumBorder(
+                side: BorderSide(
+                  color: palette.onSpotlight.withValues(alpha: 0.16),
+                  width: 1,
+                ),
+              ),
+              icon: const Icon(Icons.add),
+              label: const Text('Nieuw bonnetje'),
+            ),
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(receiptsProvider);

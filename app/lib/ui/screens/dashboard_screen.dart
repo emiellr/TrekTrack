@@ -7,6 +7,8 @@ import '../../domain/member.dart';
 import '../../domain/payer_selection.dart';
 import '../../domain/receipt.dart';
 import '../../state/providers.dart';
+import '../../theme/app_theme.dart';
+import '../shell/editorial_layout.dart';
 import '../widgets/lunch_statistics_card.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
@@ -64,14 +66,30 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final membersAsync = ref.watch(activeMembersProvider);
     final statsAsync = ref.watch(lunchStatisticsProvider);
     final theme = Theme.of(context);
+    final palette = context.editorialPalette;
+    final isDesktop = EditorialLayout.isDesktop(context);
 
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        key: const Key('new-receipt-button'),
-        onPressed: () => context.push('/bonnetje/nieuw'),
-        icon: const Icon(Icons.add),
-        label: const Text('Nieuw bonnetje'),
-      ),
+      floatingActionButton: isDesktop
+          ? null
+          : FloatingActionButton.extended(
+              key: const Key('new-receipt-button'),
+              onPressed: () => context.push('/bonnetje/nieuw'),
+              backgroundColor: palette.spotlight,
+              foregroundColor: palette.onSpotlight,
+              elevation: 0,
+              focusElevation: 0,
+              hoverElevation: 0,
+              highlightElevation: 0,
+              shape: StadiumBorder(
+                side: BorderSide(
+                  color: palette.onSpotlight.withValues(alpha: 0.16),
+                  width: 1,
+                ),
+              ),
+              icon: const Icon(Icons.add),
+              label: const Text('Nieuw bonnetje'),
+            ),
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(activeMembersProvider);
