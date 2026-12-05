@@ -13,21 +13,21 @@ void main() {
   final anna = Member(
     id: 'm1',
     name: 'Anna Admin',
-    email: 'anna@mett.nl',
+    email: 'anna@example.com',
     role: MemberRole.admin,
     balanceCents: 0,
   );
   final bram = Member(
     id: 'm2',
     name: 'Bram Bakker',
-    email: 'bram@mett.nl',
+    email: 'bram@example.com',
     role: MemberRole.member,
     balanceCents: -400,
   );
   final oud = Member(
     id: 'm3',
     name: 'Oud Collega',
-    email: 'oud@mett.nl',
+    email: 'oud@example.com',
     role: MemberRole.member,
     archived: true,
     balanceCents: 650,
@@ -118,7 +118,7 @@ void main() {
       );
       await tester.enterText(
         find.byKey(const Key('admin-member-email-input')),
-        'daan@mett.nl',
+        'daan@example.com',
       );
       await tester.enterText(
         find.byKey(const Key('admin-member-password-input')),

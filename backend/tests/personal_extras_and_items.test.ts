@@ -14,33 +14,33 @@ describe("Personal Extras and Receipt Items", () => {
   beforeAll(async () => {
     pb = await startTestPocketBase();
     anna = await pb.seedMember({
-      email: "anna@mett.nl",
+      email: "anna@example.com",
       password: "Password123!",
       name: "Anna",
       role: "admin",
     });
     bram = await pb.seedMember({
-      email: "bram@mett.nl",
+      email: "bram@example.com",
       password: "Password123!",
       name: "Bram",
       role: "member",
     });
     clara = await pb.seedMember({
-      email: "clara@mett.nl",
+      email: "clara@example.com",
       password: "Password123!",
       name: "Clara",
       role: "member",
     });
     archivedMember = await pb.seedMember({
-      email: "oud@mett.nl",
+      email: "oud@example.com",
       password: "Password123!",
       name: "Oud Collega",
       role: "member",
       archived: true,
     });
 
-    annaToken = (await pb.authMember("anna@mett.nl", "Password123!")).token;
-    bramToken = (await pb.authMember("bram@mett.nl", "Password123!")).token;
+    annaToken = (await pb.authMember("anna@example.com", "Password123!")).token;
+    bramToken = (await pb.authMember("bram@example.com", "Password123!")).token;
     sortedIds = [anna.id, bram.id, clara.id].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   });
 
@@ -52,24 +52,24 @@ describe("Personal Extras and Receipt Items", () => {
     const freshPb = await startTestPocketBase();
     try {
       const m1 = await freshPb.seedMember({
-        email: "m1@mett.nl",
+        email: "m1@example.com",
         password: "Password123!",
         name: "Alpha",
         role: "member",
       });
       const m2 = await freshPb.seedMember({
-        email: "m2@mett.nl",
+        email: "m2@example.com",
         password: "Password123!",
         name: "Beta",
         role: "member",
       });
       const m3 = await freshPb.seedMember({
-        email: "m3@mett.nl",
+        email: "m3@example.com",
         password: "Password123!",
         name: "Gamma",
         role: "member",
       });
-      const token = (await freshPb.authMember("m1@mett.nl", "Password123!")).token;
+      const token = (await freshPb.authMember("m1@example.com", "Password123!")).token;
       const [s0, s1, s2] = [m1.id, m2.id, m3.id].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
       // €18,50 total including €3,50 fruit -> €15,00 derived lunch (1500 cents); s1 has €3,00 extra, s2 has €1,00 extra.

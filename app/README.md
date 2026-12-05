@@ -1,6 +1,6 @@
 # TrekTrack App (Flutter Web)
 
-Dutch mobile-first PWA for Mett's shared lunch balances and office fruit reimbursements.
+Dutch mobile-first PWA for shared lunch balances and office fruit reimbursements.
 
 ## Commands
 

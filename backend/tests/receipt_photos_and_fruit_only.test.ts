@@ -21,20 +21,20 @@ describe("Receipt photos and fruit-only receipts", () => {
   beforeAll(async () => {
     pb = await startTestPocketBase();
     anna = await pb.seedMember({
-      email: "anna@mett.nl",
+      email: "anna@example.com",
       password: "Password123!",
       name: "Anna",
       role: "admin",
     });
     bram = await pb.seedMember({
-      email: "bram@mett.nl",
+      email: "bram@example.com",
       password: "Password123!",
       name: "Bram",
       role: "member",
     });
 
-    annaToken = (await pb.authMember("anna@mett.nl", "Password123!")).token;
-    bramToken = (await pb.authMember("bram@mett.nl", "Password123!")).token;
+    annaToken = (await pb.authMember("anna@example.com", "Password123!")).token;
+    bramToken = (await pb.authMember("bram@example.com", "Password123!")).token;
   });
 
   afterAll(async () => {
@@ -231,18 +231,18 @@ describe("Receipt photos and fruit-only receipts", () => {
     const freshPb = await startTestPocketBase();
     try {
       const m1 = await freshPb.seedMember({
-        email: "f1@mett.nl",
+        email: "f1@example.com",
         password: "Password123!",
         name: "Fenna",
         role: "member",
       });
       const m2 = await freshPb.seedMember({
-        email: "f2@mett.nl",
+        email: "f2@example.com",
         password: "Password123!",
         name: "Gijs",
         role: "member",
       });
-      const token = (await freshPb.authMember("f1@mett.nl", "Password123!")).token;
+      const token = (await freshPb.authMember("f1@example.com", "Password123!")).token;
 
       // Record a fruit-only receipt (€8,50 total == €8,50 fruit -> €0,00 derived lunch, 0 participants)
       const createRes = await freshPb.api("/api/trektrack/receipts", {

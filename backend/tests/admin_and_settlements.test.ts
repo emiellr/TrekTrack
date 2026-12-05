@@ -12,26 +12,26 @@ describe("Admin member management, archiving, and settlements", () => {
   beforeAll(async () => {
     pb = await startTestPocketBase();
     admin = await pb.seedMember({
-      email: "admin@mett.nl",
+      email: "admin@example.com",
       password: "Password123!",
       name: "Anna Admin",
       role: "admin",
     });
     bram = await pb.seedMember({
-      email: "bram@mett.nl",
+      email: "bram@example.com",
       password: "Password123!",
       name: "Bram Bakker",
       role: "member",
     });
     clara = await pb.seedMember({
-      email: "clara@mett.nl",
+      email: "clara@example.com",
       password: "Password123!",
       name: "Clara Copier",
       role: "member",
     });
 
-    adminToken = (await pb.authMember("admin@mett.nl", "Password123!")).token;
-    bramToken = (await pb.authMember("bram@mett.nl", "Password123!")).token;
+    adminToken = (await pb.authMember("admin@example.com", "Password123!")).token;
+    bramToken = (await pb.authMember("bram@example.com", "Password123!")).token;
   });
 
   afterAll(async () => {
@@ -203,18 +203,18 @@ describe("Admin member management, archiving, and settlements", () => {
     const freshPb = await startTestPocketBase();
     try {
       const mAdmin = await freshPb.seedMember({
-        email: "adm@mett.nl",
+        email: "adm@example.com",
         password: "Password123!",
         name: "Anna",
         role: "admin",
       });
       const mBram = await freshPb.seedMember({
-        email: "bram@mett.nl",
+        email: "bram@example.com",
         password: "Password123!",
         name: "Bram",
         role: "member",
       });
-      const token = (await freshPb.authMember("adm@mett.nl", "Password123!")).token;
+      const token = (await freshPb.authMember("adm@example.com", "Password123!")).token;
 
       // Record two receipts first:
       // 1) Anna pays €13,00 total (€3,00 fruit -> €10,00 derived lunch) for Anna & Bram -> Anna +500, Bram -500
@@ -367,27 +367,27 @@ describe("Admin member management, archiving, and settlements", () => {
     const freshPb = await startTestPocketBase();
     try {
       const mAdmin = await freshPb.seedMember({
-        email: "beheer@mett.nl",
+        email: "beheer@example.com",
         password: "Password123!",
         name: "Anna Admin",
         role: "admin",
       });
       const mRegular = await freshPb.seedMember({
-        email: "lid@mett.nl",
+        email: "lid@example.com",
         password: "Password123!",
         name: "Bram Bakker",
         role: "member",
       });
 
-      const aToken = (await freshPb.authMember("beheer@mett.nl", "Password123!")).token;
-      const mToken = (await freshPb.authMember("lid@mett.nl", "Password123!")).token;
+      const aToken = (await freshPb.authMember("beheer@example.com", "Password123!")).token;
+      const mToken = (await freshPb.authMember("lid@example.com", "Password123!")).token;
 
       // Non-admin cannot create a member
       const nonAdminCreate = await freshPb.api("/api/collections/users/records", {
         method: "POST",
         token: mToken,
         body: {
-          email: "nieuw@mett.nl",
+          email: "nieuw@example.com",
           emailVisibility: true,
           password: "Password123!",
           passwordConfirm: "Password123!",
@@ -402,7 +402,7 @@ describe("Admin member management, archiving, and settlements", () => {
         method: "POST",
         token: aToken,
         body: {
-          email: "daan@mett.nl",
+          email: "daan@example.com",
           emailVisibility: true,
           password: "Password123!",
           passwordConfirm: "Password123!",

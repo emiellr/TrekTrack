@@ -13,21 +13,21 @@ void main() {
   final anna = Member(
     id: 'm1',
     name: 'Anna Admin',
-    email: 'anna@mett.nl',
+    email: 'anna@example.com',
     role: MemberRole.admin,
     balanceCents: 450,
   );
   final bram = Member(
     id: 'm2',
     name: 'Bram Bakker',
-    email: 'bram@mett.nl',
+    email: 'bram@example.com',
     role: MemberRole.member,
     balanceCents: -600,
   );
   final clara = Member(
     id: 'm3',
     name: 'Clara Copier',
-    email: 'clara@mett.nl',
+    email: 'clara@example.com',
     role: MemberRole.member,
     balanceCents: 150,
   );
@@ -137,7 +137,7 @@ void main() {
       final archivedMember = Member(
         id: 'm4',
         name: 'Oud Collega',
-        email: 'oud@mett.nl',
+        email: 'oud@example.com',
         role: MemberRole.member,
         archived: true,
         balanceCents: -9999,
@@ -183,14 +183,14 @@ void main() {
       final zoe = Member(
         id: 'id-a',
         name: 'Zoe',
-        email: 'zoe@mett.nl',
+        email: 'zoe@example.com',
         role: MemberRole.member,
         balanceCents: -200,
       );
       final daan = Member(
         id: 'id-z',
         name: 'Daan',
-        email: 'daan@mett.nl',
+        email: 'daan@example.com',
         role: MemberRole.member,
         balanceCents: -200,
       );
@@ -240,14 +240,14 @@ void main() {
       final duplicateLaterId = Member(
         id: 'member-2',
         name: 'Jan de Vries',
-        email: 'jan2@mett.nl',
+        email: 'jan2@example.com',
         role: MemberRole.member,
         balanceCents: -300,
       );
       final duplicateEarlierId = Member(
         id: 'member-1',
         name: 'Jan de Vries',
-        email: 'jan1@mett.nl',
+        email: 'jan1@example.com',
         role: MemberRole.member,
         balanceCents: -300,
       );
