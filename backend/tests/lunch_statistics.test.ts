@@ -89,14 +89,14 @@ describe("member_lunch_statistics and lunch_totals views", () => {
   });
 
   test("computes accurate times paid and average lunch cost per participant across mixed receipts, excluding fruit-only receipts and settlements", async () => {
-    // Receipt 1: Anna pays €15,00 lunch + €6,00 fruit for Anna, Bram, Clara (€5,00 each; fruit excluded)
+    // Receipt 1: Anna pays €21,00 total including €6,00 fruit (-> €15,00 derived lunch) for Anna, Bram, Clara (€5,00 each; fruit excluded)
     const r1 = await pb.api("/api/trektrack/receipts", {
       method: "POST",
       token: bramToken,
       body: {
         date: "2026-12-01",
         payer: admin.id,
-        lunch_cents: 1500,
+        total_cents: 2100,
         fruit_cents: 600,
         participants: [admin.id, bram.id, clara.id],
       },
@@ -110,7 +110,7 @@ describe("member_lunch_statistics and lunch_totals views", () => {
       body: {
         date: "2026-12-02",
         payer: admin.id,
-        lunch_cents: 1200,
+        total_cents: 1200,
         fruit_cents: 0,
         participants: [
           { member: bram.id, personal_extra_cents: 200 },
@@ -127,21 +127,21 @@ describe("member_lunch_statistics and lunch_totals views", () => {
       body: {
         date: "2026-12-03",
         payer: daan.id,
-        lunch_cents: 1000,
+        total_cents: 1000,
         fruit_cents: 0,
         participants: [admin.id, daan.id],
       },
     });
     expect(r3.status).toBe(201);
 
-    // Fruit-only Receipt: Bram pays €0,00 lunch + €18,50 fruit (must NOT count as lunch run or times_paid)
+    // Fruit-only Receipt: Bram pays €18,50 total == €18,50 fruit (-> €0,00 derived lunch; must NOT count as lunch run or times_paid)
     const fruitOnly = await pb.api("/api/trektrack/receipts", {
       method: "POST",
       token: bramToken,
       body: {
         date: "2026-12-04",
         payer: bram.id,
-        lunch_cents: 0,
+        total_cents: 1850,
         fruit_cents: 1850,
         participants: [],
       },

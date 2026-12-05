@@ -72,7 +72,7 @@ describe("Personal Extras and Receipt Items", () => {
       const token = (await freshPb.authMember("m1@mett.nl", "Password123!")).token;
       const [s0, s1, s2] = [m1.id, m2.id, m3.id].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
-      // €15,00 lunch (1500 cents); s1 has €3,00 extra, s2 has €1,00 extra.
+      // €18,50 total including €3,50 fruit -> €15,00 derived lunch (1500 cents); s1 has €3,00 extra, s2 has €1,00 extra.
       // Shared Pool = 1500 - 400 = 1100 cents -> 367, 367, 366.
       // Shares: s0 = 367, s1 = 667, s2 = 466 (sum = 1500).
       // Payer is s0 -> net balances: s0 = +1133, s1 = -667, s2 = -466.
@@ -82,7 +82,7 @@ describe("Personal Extras and Receipt Items", () => {
         body: {
           date: "2026-12-03",
           payer: s0,
-          lunch_cents: 1500,
+          total_cents: 1850,
           fruit_cents: 350,
           participants: [
             { member: s2, personal_extra_cents: 100 },
@@ -101,14 +101,14 @@ describe("Personal Extras and Receipt Items", () => {
         [s2, 100, 466],
       ]);
 
-      // Also verify personal_extras equal to full lunch_cents (Shared Pool = 0) works via personal_extras map
+      // Also verify personal_extras equal to full derived Lunch Total (Shared Pool = 0) works via personal_extras map
       const res2 = await freshPb.api("/api/trektrack/receipts", {
         method: "POST",
         token,
         body: {
           date: "2026-12-04",
           payer: s1,
-          lunch_cents: 1000,
+          total_cents: 1000,
           fruit_cents: 0,
           participants: [s0, s1, s2],
           personal_extras: {
@@ -160,7 +160,7 @@ describe("Personal Extras and Receipt Items", () => {
       body: {
         date: "2026-12-03",
         payer: s0,
-        lunch_cents: 1000,
+        total_cents: 1000,
         participants: [
           { member: s0, personal_extra_cents: -50 },
           { member: s1, personal_extra_cents: 0 },
@@ -176,20 +176,20 @@ describe("Personal Extras and Receipt Items", () => {
       body: {
         date: "2026-12-03",
         payer: s0,
-        lunch_cents: 1000,
+        total_cents: 1000,
         participants: [{ member: s0, personal_extra_cents: 12.5 }],
       },
     });
     expect(floatExtra.status).toBe(400);
 
-    // 3. Sum of Personal Extras exceeds lunch_cents
+    // 3. Sum of Personal Extras exceeds derived Lunch Total (lunch-only)
     const exceedsLunch = await pb.api("/api/trektrack/receipts", {
       method: "POST",
       token: bramToken,
       body: {
         date: "2026-12-03",
         payer: s0,
-        lunch_cents: 1000,
+        total_cents: 1000,
         participants: [
           { member: s0, personal_extra_cents: 600 },
           { member: s1, personal_extra_cents: 500 },
@@ -198,6 +198,24 @@ describe("Personal Extras and Receipt Items", () => {
     });
     expect(exceedsLunch.status).toBe(400);
 
+    // 3b. Sum of Personal Extras (€9,00) exceeds derived Lunch Total (€8,00 = €10,00 total - €2,00 fruit)
+    // even though €9,00 <= €10,00 Receipt Total
+    const exceedsDerivedLunch = await pb.api("/api/trektrack/receipts", {
+      method: "POST",
+      token: bramToken,
+      body: {
+        date: "2026-12-03",
+        payer: s0,
+        total_cents: 1000,
+        fruit_cents: 200,
+        participants: [
+          { member: s0, personal_extra_cents: 500 },
+          { member: s1, personal_extra_cents: 400 },
+        ],
+      },
+    });
+    expect(exceedsDerivedLunch.status).toBe(400);
+
     // 4. Personal Extra assigned to a non-Participant via personal_extras map
     const nonParticipantMap = await pb.api("/api/trektrack/receipts", {
       method: "POST",
@@ -205,7 +223,7 @@ describe("Personal Extras and Receipt Items", () => {
       body: {
         date: "2026-12-03",
         payer: s0,
-        lunch_cents: 1000,
+        total_cents: 1000,
         participants: [s0, s1],
         personal_extras: {
           [s2]: 200,
@@ -221,7 +239,7 @@ describe("Personal Extras and Receipt Items", () => {
       body: {
         date: "2026-12-03",
         payer: s0,
-        lunch_cents: 1000,
+        total_cents: 1000,
         participants: [s0, s1],
         personal_extras: [{ member: s2, amount_cents: 200 }],
       },
@@ -235,21 +253,21 @@ describe("Personal Extras and Receipt Items", () => {
       body: {
         date: "2026-12-03",
         payer: s0,
-        lunch_cents: 1000,
+        total_cents: 1000,
         participants: [s0, s1],
         personal_extras: { [s0]: -100 },
       },
     });
     expect(negMap.status).toBe(400);
 
-    // 7. Fruit-only receipt with Personal Extra rejected
+    // 7. Fruit-only receipt (total_cents == fruit_cents) with Personal Extra rejected
     const fruitOnlyWithExtra = await pb.api("/api/trektrack/receipts", {
       method: "POST",
       token: bramToken,
       body: {
         date: "2026-12-03",
         payer: s0,
-        lunch_cents: 0,
+        total_cents: 500,
         fruit_cents: 500,
         participants: [{ member: s0, personal_extra_cents: 100 }],
       },
@@ -274,7 +292,7 @@ describe("Personal Extras and Receipt Items", () => {
       body: {
         date: "2026-12-03",
         payer: anna.id,
-        lunch_cents: 1250,
+        total_cents: 1700,
         fruit_cents: 450,
         participants: [
           { member: anna.id, personal_extra_cents: 250 },
@@ -383,7 +401,7 @@ describe("Personal Extras and Receipt Items", () => {
       body: {
         date: "2026-12-03",
         payer: anna.id,
-        lunch_cents: 500,
+        total_cents: 500,
         participants: [anna.id],
         items: [{ name: "   ", amount_cents: 500, quantity: 1, category: "lunch" }],
       },
@@ -397,7 +415,7 @@ describe("Personal Extras and Receipt Items", () => {
       body: {
         date: "2026-12-03",
         payer: anna.id,
-        lunch_cents: 500,
+        total_cents: 500,
         participants: [anna.id],
         items: [{ name: "Kaas", amount_cents: -10, quantity: 1, category: "lunch" }],
       },
@@ -411,7 +429,7 @@ describe("Personal Extras and Receipt Items", () => {
       body: {
         date: "2026-12-03",
         payer: anna.id,
-        lunch_cents: 500,
+        total_cents: 500,
         participants: [anna.id],
         items: [{ name: "Kaas", amount_cents: 250, quantity: 0, category: "lunch" }],
       },
@@ -425,7 +443,7 @@ describe("Personal Extras and Receipt Items", () => {
       body: {
         date: "2026-12-03",
         payer: anna.id,
-        lunch_cents: 500,
+        total_cents: 500,
         participants: [anna.id],
         items: [{ name: "Kaas", amount_cents: 250, quantity: 1, category: "snacks" }],
       },
@@ -439,7 +457,7 @@ describe("Personal Extras and Receipt Items", () => {
       body: {
         date: "2026-12-03",
         payer: anna.id,
-        lunch_cents: 500,
+        total_cents: 500,
         participants: [anna.id],
         items: [
           {
@@ -461,7 +479,7 @@ describe("Personal Extras and Receipt Items", () => {
       body: {
         date: "2026-12-03",
         payer: anna.id,
-        lunch_cents: 500,
+        total_cents: 500,
         participants: [anna.id],
         items: [
           {
@@ -488,7 +506,7 @@ describe("Personal Extras and Receipt Items", () => {
       body: {
         date: "2026-12-03",
         payer: anna.id,
-        lunch_cents: 400,
+        total_cents: 400,
         participants: [anna.id, bram.id],
       },
     });
@@ -502,7 +520,7 @@ describe("Personal Extras and Receipt Items", () => {
       body: {
         date: "2026-12-03",
         payer: bram.id,
-        lunch_cents: 400,
+        total_cents: 400,
         external_id: "",
         participants: [anna.id, bram.id],
       },
@@ -517,7 +535,7 @@ describe("Personal Extras and Receipt Items", () => {
       body: {
         date: "2026-12-03",
         payer: anna.id,
-        lunch_cents: 600,
+        total_cents: 600,
         source: "ah_api",
         external_id: "ah-2026-12-03-001",
         participants: [anna.id, bram.id],
@@ -533,7 +551,7 @@ describe("Personal Extras and Receipt Items", () => {
       body: {
         date: "2026-12-03",
         payer: clara.id,
-        lunch_cents: 600,
+        total_cents: 600,
         source: "ocr",
         external_id: "ocr-2026-12-03-001",
         participants: [anna.id, clara.id],
@@ -550,7 +568,7 @@ describe("Personal Extras and Receipt Items", () => {
       body: {
         date: "2026-12-04",
         payer: anna.id,
-        lunch_cents: 600,
+        total_cents: 600,
         source: "ah_api",
         external_id: " ah-2026-12-03-001 ",
         participants: [anna.id, bram.id],
@@ -566,7 +584,7 @@ describe("Personal Extras and Receipt Items", () => {
       body: {
         date: "2026-12-04",
         payer: anna.id,
-        lunch_cents: 600,
+        total_cents: 600,
         source: "email",
         participants: [anna.id],
       },
