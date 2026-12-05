@@ -10,6 +10,7 @@ import '../../state/providers.dart';
 import '../../theme/app_theme.dart';
 import '../shell/editorial_layout.dart';
 import '../widgets/editorial_illustrations.dart';
+import '../widgets/editorial_interactive_card.dart';
 import '../widgets/lunch_statistics_card.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
@@ -356,14 +357,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             width: 1,
           );
 
-    return Card(
-      key: Key('member-tile-${member.id}'),
-      elevation: 0,
+    return EditorialInteractiveCard(
+      cardKey: Key('member-tile-${member.id}'),
       color: cardColor,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-        side: borderSide,
-      ),
+      borderSide: borderSide,
       child: ListTile(
         onTap: () => _toggleMember(member.id),
         leading: Checkbox(

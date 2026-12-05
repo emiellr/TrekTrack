@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../state/providers.dart';
 import '../../theme/app_theme.dart';
+import '../widgets/editorial_error_banner.dart';
 import '../widgets/editorial_illustrations.dart';
+import '../widgets/trektrack_wordmark.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -94,16 +96,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 horizontal: 48,
                                 vertical: isShort ? 4 : 8,
                               ),
-                              child: Text(
-                                'trektrack',
-                                style: theme.textTheme.displaySmall?.copyWith(
-                                  fontSize: isCompact || isShort ? 32 : 38,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -1.4,
-                                  height: 1.05,
-                                  color: palette.ink,
-                                ),
-                                textAlign: TextAlign.center,
+                              child: TrekTrackWordmark(
+                                fontSize: isCompact || isShort ? 32 : 38,
                               ),
                             ),
                           ],
@@ -211,33 +205,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                           ),
                                           if (auth.error != null) ...[
                                             SizedBox(height: isShort ? 12 : 16),
-                                            Container(
+                                            EditorialErrorBanner(
+                                              message: auth.error!,
                                               padding:
                                                   const EdgeInsets.symmetric(
                                                 horizontal: 14,
                                                 vertical: 10,
                                               ),
-                                              decoration: BoxDecoration(
-                                                color: palette.negative.surface,
-                                                borderRadius:
-                                                    BorderRadius.circular(
-                                                  AppTheme.inputRadius,
-                                                ),
-                                                border: Border.all(
-                                                  color: palette.negative.mid,
-                                                  width: 1,
-                                                ),
-                                              ),
-                                              child: Text(
-                                                auth.error!,
-                                                style: theme
-                                                    .textTheme.bodyMedium
-                                                    ?.copyWith(
-                                                  color: palette.negative.ink,
-                                                  fontWeight: FontWeight.w500,
-                                                ),
-                                                textAlign: TextAlign.center,
-                                              ),
+                                              textAlign: TextAlign.center,
                                             ),
                                           ],
                                           SizedBox(height: isShort ? 16 : 24),

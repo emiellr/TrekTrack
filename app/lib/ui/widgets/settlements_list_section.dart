@@ -5,6 +5,7 @@ import '../../domain/currency.dart';
 import '../../domain/member.dart';
 import '../../domain/settlement.dart';
 import '../../theme/app_theme.dart';
+import 'editorial_badge_pill.dart';
 
 /// Reusable widget displaying recorded [Settlement]s alongside resolved
 /// [Member] names (including archived members).
@@ -141,25 +142,12 @@ class _SettlementTile extends StatelessWidget {
                     runSpacing: 4,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Container(
+                      EditorialBadgePill.tone(
+                        palette.sky,
+                        label: 'Verrekening',
                         padding: const EdgeInsets.symmetric(
                           horizontal: 9,
                           vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: palette.sky.surface,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: palette.sky.mid,
-                            width: 1,
-                          ),
-                        ),
-                        child: Text(
-                          'Verrekening',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: palette.sky.ink,
-                            fontWeight: FontWeight.w700,
-                          ),
                         ),
                       ),
                       Text(

@@ -14,6 +14,35 @@ class AppButtonStyles {
 
   static const Size _defaultMinSize = Size(0, 44);
 
+  /// Shared zero-elevation, no-splash full-pill button base.
+  static ButtonStyle flatPill({
+    EdgeInsetsGeometry padding = _defaultPadding,
+    Size minimumSize = _defaultMinSize,
+    MaterialTapTargetSize? tapTargetSize,
+    TextStyle? textStyle,
+    WidgetStateProperty<Color?>? backgroundColor,
+    WidgetStateProperty<Color?>? foregroundColor,
+    WidgetStateProperty<BorderSide?>? side,
+  }) {
+    return ButtonStyle(
+      elevation: const WidgetStatePropertyAll<double>(0),
+      shadowColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
+      surfaceTintColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
+      splashFactory: NoSplash.splashFactory,
+      overlayColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
+      shape: const WidgetStatePropertyAll<OutlinedBorder>(StadiumBorder()),
+      padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(padding),
+      minimumSize: WidgetStatePropertyAll<Size>(minimumSize),
+      tapTargetSize: tapTargetSize,
+      textStyle: textStyle != null
+          ? WidgetStatePropertyAll<TextStyle?>(textStyle)
+          : null,
+      backgroundColor: backgroundColor,
+      foregroundColor: foregroundColor,
+      side: side,
+    );
+  }
+
   /// Structural primary full-pill CTA (`#080B13` in light, `#FFF4DF` in dark).
   static ButtonStyle primary(BuildContext context) {
     final theme = Theme.of(context);
@@ -24,27 +53,16 @@ class AppButtonStyles {
     EditorialPalette palette,
     TextTheme textTheme,
   ) {
-    final isDark = palette.canvas.computeLuminance() < 0.5;
-    final hoverBg = isDark
-        ? const Color(0xFFFDECCB)
+    final hoverBg = palette.isDark
+        ? EditorialPalette.light.warmCream
         : const Color(0xFF1F2636);
     final disabledBg = palette.structuralCta.withValues(alpha: 0.35);
     final disabledFg = palette.onStructuralCta.withValues(alpha: 0.65);
 
-    return ButtonStyle(
-      elevation: const WidgetStatePropertyAll<double>(0),
-      shadowColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
-      surfaceTintColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
-      splashFactory: NoSplash.splashFactory,
-      overlayColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
-      shape: const WidgetStatePropertyAll<OutlinedBorder>(StadiumBorder()),
-      padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(_defaultPadding),
-      minimumSize: const WidgetStatePropertyAll<Size>(_defaultMinSize),
-      textStyle: WidgetStatePropertyAll<TextStyle?>(
-        textTheme.labelLarge?.copyWith(
-          fontFamily: AppTypography.fontFamily,
-          fontWeight: FontWeight.w700,
-        ),
+    return flatPill(
+      textStyle: textTheme.labelLarge?.copyWith(
+        fontFamily: AppTypography.fontFamily,
+        fontWeight: FontWeight.w700,
       ),
       backgroundColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.disabled)) return disabledBg;
@@ -77,23 +95,12 @@ class AppButtonStyles {
     EditorialPalette palette,
     TextTheme textTheme,
   ) {
-    final isDark = palette.canvas.computeLuminance() < 0.5;
     const hoverBg = Color(0xFFE5A300);
 
-    return ButtonStyle(
-      elevation: const WidgetStatePropertyAll<double>(0),
-      shadowColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
-      surfaceTintColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
-      splashFactory: NoSplash.splashFactory,
-      overlayColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
-      shape: const WidgetStatePropertyAll<OutlinedBorder>(StadiumBorder()),
-      padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(_defaultPadding),
-      minimumSize: const WidgetStatePropertyAll<Size>(_defaultMinSize),
-      textStyle: WidgetStatePropertyAll<TextStyle?>(
-        textTheme.labelLarge?.copyWith(
-          fontFamily: AppTypography.fontFamily,
-          fontWeight: FontWeight.w700,
-        ),
+    return flatPill(
+      textStyle: textTheme.labelLarge?.copyWith(
+        fontFamily: AppTypography.fontFamily,
+        fontWeight: FontWeight.w700,
       ),
       backgroundColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.disabled)) {
@@ -114,7 +121,7 @@ class AppButtonStyles {
       side: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.focused)) {
           return BorderSide(
-            color: isDark ? palette.structuralCta : palette.ink,
+            color: palette.isDark ? palette.structuralCta : palette.ink,
             width: 2,
           );
         }
@@ -133,26 +140,19 @@ class AppButtonStyles {
     EditorialPalette palette,
     TextTheme textTheme,
   ) {
-    return ButtonStyle(
-      elevation: const WidgetStatePropertyAll<double>(0),
-      shadowColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
-      surfaceTintColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
-      splashFactory: NoSplash.splashFactory,
-      overlayColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
-      shape: const WidgetStatePropertyAll<OutlinedBorder>(StadiumBorder()),
-      padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(_defaultPadding),
-      minimumSize: const WidgetStatePropertyAll<Size>(_defaultMinSize),
-      textStyle: WidgetStatePropertyAll<TextStyle?>(
-        textTheme.labelLarge?.copyWith(
-          fontFamily: AppTypography.fontFamily,
-          fontWeight: FontWeight.w700,
-        ),
+    return flatPill(
+      textStyle: textTheme.labelLarge?.copyWith(
+        fontFamily: AppTypography.fontFamily,
+        fontWeight: FontWeight.w700,
       ),
       backgroundColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.disabled)) return Colors.transparent;
         if (states.contains(WidgetState.hovered) ||
             states.contains(WidgetState.pressed)) {
           return palette.structuralCta;
+        }
+        if (states.contains(WidgetState.focused)) {
+          return palette.warmCream;
         }
         return Colors.transparent;
       }),
@@ -174,7 +174,7 @@ class AppButtonStyles {
           );
         }
         if (states.contains(WidgetState.focused)) {
-          return BorderSide(color: palette.focusRing, width: 2);
+          return BorderSide(color: palette.focusRing, width: 3);
         }
         return BorderSide(color: palette.structuralCta, width: 2);
       }),
@@ -191,22 +191,12 @@ class AppButtonStyles {
     EditorialPalette palette,
     TextTheme textTheme,
   ) {
-    return ButtonStyle(
-      elevation: const WidgetStatePropertyAll<double>(0),
-      shadowColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
-      surfaceTintColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
-      splashFactory: NoSplash.splashFactory,
-      overlayColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
-      shape: const WidgetStatePropertyAll<OutlinedBorder>(StadiumBorder()),
-      padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
-        EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      ),
-      minimumSize: const WidgetStatePropertyAll<Size>(Size(0, 40)),
-      textStyle: WidgetStatePropertyAll<TextStyle?>(
-        textTheme.labelLarge?.copyWith(
-          fontFamily: AppTypography.fontFamily,
-          fontWeight: FontWeight.w600,
-        ),
+    return flatPill(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      minimumSize: const Size(0, 40),
+      textStyle: textTheme.labelLarge?.copyWith(
+        fontFamily: AppTypography.fontFamily,
+        fontWeight: FontWeight.w600,
       ),
       backgroundColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.disabled)) return Colors.transparent;

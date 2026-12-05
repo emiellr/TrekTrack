@@ -123,6 +123,9 @@ class EditorialPalette extends ThemeExtension<EditorialPalette> {
   /// Soft lavender family for locked Receipt banners and subtle status badges.
   final EditorialTone lavender;
 
+  /// Whether this palette represents a dark canvas theme.
+  bool get isDark => canvas.computeLuminance() < 0.5;
+
   static const EditorialPalette light = EditorialPalette(
     canvas: Color(0xFFFFFFFF),
     surface: Color(0xFFFFFFFF),

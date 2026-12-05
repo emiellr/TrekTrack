@@ -6,6 +6,7 @@ import '../../domain/member.dart';
 import '../../domain/receipt.dart';
 import '../../domain/receipt_form_validator.dart';
 import '../../theme/app_theme.dart';
+import 'editorial_error_banner.dart';
 
 /// Live Shared Pool + per-participant Personal Extra inputs and share preview.
 class ReceiptSplitPreviewCard extends StatelessWidget {
@@ -100,21 +101,15 @@ class ReceiptSplitPreviewCard extends StatelessWidget {
                 ),
               )
             else if (previewWarning != null)
-              Container(
+              EditorialErrorBanner(
                 key: const Key('shared-pool-summary'),
+                message: previewWarning!,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: palette.negative.surface,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: palette.negative.mid, width: 1),
-                ),
-                child: Text(
-                  previewWarning!,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: palette.negative.ink,
-                    fontWeight: FontWeight.w500,
-                  ),
+                borderRadius: 10,
+                textStyle: theme.textTheme.bodySmall?.copyWith(
+                  color: palette.negative.ink,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             const SizedBox(height: 12),

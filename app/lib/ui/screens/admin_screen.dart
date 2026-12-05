@@ -8,6 +8,8 @@ import '../../domain/member.dart';
 import '../../domain/settlement.dart';
 import '../../state/providers.dart';
 import '../../theme/app_theme.dart';
+import '../widgets/editorial_badge_pill.dart';
+import '../widgets/editorial_error_banner.dart';
 import '../widgets/settlements_list_section.dart';
 
 class AdminScreen extends ConsumerStatefulWidget {
@@ -357,24 +359,22 @@ class _MemberManagementCard extends StatelessWidget {
                                 color: palette.inkMuted,
                               ),
                             ),
-                          _EditorialBadgePill(
-                            label: member.isAdmin ? 'Beheerder' : 'Lid',
-                            backgroundColor: member.isAdmin
-                                ? palette.lavender.surface
-                                : palette.surfaceSubtle,
-                            borderColor: member.isAdmin
-                                ? palette.lavender.mid
-                                : palette.border,
-                            foregroundColor: member.isAdmin
-                                ? palette.lavender.ink
-                                : palette.inkMuted,
-                          ),
+                          if (member.isAdmin)
+                            EditorialBadgePill.tone(
+                              palette.lavender,
+                              label: 'Beheerder',
+                            )
+                          else
+                            EditorialBadgePill(
+                              label: 'Lid',
+                              backgroundColor: palette.surfaceSubtle,
+                              borderColor: palette.border,
+                              foregroundColor: palette.inkMuted,
+                            ),
                           if (member.archived)
-                            _EditorialBadgePill(
+                            EditorialBadgePill.tone(
+                              palette.amber,
                               label: 'Gearchiveerd',
-                              backgroundColor: palette.amber.surface,
-                              borderColor: palette.amber.mid,
-                              foregroundColor: palette.amber.ink,
                             ),
                         ],
                       ),
@@ -432,40 +432,6 @@ class _MemberManagementCard extends StatelessWidget {
               ],
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _EditorialBadgePill extends StatelessWidget {
-  const _EditorialBadgePill({
-    required this.label,
-    required this.backgroundColor,
-    required this.borderColor,
-    required this.foregroundColor,
-  });
-
-  final String label;
-  final Color backgroundColor;
-  final Color borderColor;
-  final Color foregroundColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: borderColor, width: 1),
-      ),
-      child: Text(
-        label,
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: foregroundColor,
-          fontWeight: FontWeight.w700,
         ),
       ),
     );
@@ -549,7 +515,6 @@ class _CreateMemberDialogState extends ConsumerState<_CreateMemberDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final palette = context.editorialPalette;
 
     return AlertDialog(
@@ -568,21 +533,9 @@ class _CreateMemberDialogState extends ConsumerState<_CreateMemberDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (_error != null) ...[
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: palette.negative.surface,
-                    borderRadius: BorderRadius.circular(AppTheme.inputRadius),
-                    border: Border.all(color: palette.negative.mid, width: 1),
-                  ),
-                  child: Text(
-                    _error!,
-                    key: const Key('admin-member-error'),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: palette.negative.ink,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
+                EditorialErrorBanner(
+                  textKey: const Key('admin-member-error'),
+                  message: _error!,
                 ),
                 const SizedBox(height: 12),
               ],
@@ -851,26 +804,9 @@ class _SettlementsAdminTabState extends ConsumerState<_SettlementsAdminTab> {
                               ),
                               const SizedBox(height: 16),
                               if (_error != null) ...[
-                                Container(
-                                  padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: palette.negative.surface,
-                                    borderRadius: BorderRadius.circular(
-                                      AppTheme.inputRadius,
-                                    ),
-                                    border: Border.all(
-                                      color: palette.negative.mid,
-                                      width: 1,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    _error!,
-                                    key: const Key('settlement-error'),
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: palette.negative.ink,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
+                                EditorialErrorBanner(
+                                  textKey: const Key('settlement-error'),
+                                  message: _error!,
                                 ),
                                 const SizedBox(height: 12),
                               ],

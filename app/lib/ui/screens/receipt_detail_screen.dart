@@ -9,6 +9,7 @@ import '../../domain/receipt.dart';
 import '../../state/providers.dart';
 import '../../theme/app_theme.dart';
 import '../shell/editorial_layout.dart';
+import '../widgets/editorial_badge_pill.dart';
 import '../widgets/receipt_locked_banner.dart';
 
 class ReceiptDetailScreen extends ConsumerStatefulWidget {
@@ -335,26 +336,9 @@ class _ReceiptDetailScreenState extends ConsumerState<ReceiptDetailScreen> {
                             label: 'Fruitvergoeding',
                             valueWidget: Align(
                               alignment: Alignment.centerLeft,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: statusTone.surface,
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(
-                                    color: statusTone.mid,
-                                    width: 1,
-                                  ),
-                                ),
-                                child: Text(
-                                  isReimbursed ? 'Vergoed' : 'Open',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: statusTone.ink,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
+                              child: EditorialBadgePill.tone(
+                                statusTone,
+                                label: isReimbursed ? 'Vergoed' : 'Open',
                               ),
                             ),
                           ),

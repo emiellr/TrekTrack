@@ -311,19 +311,14 @@ class _DesktopNavLink extends StatelessWidget {
       button: true,
       child: TextButton(
         onPressed: onTap,
-        style: ButtonStyle(
-          elevation: const WidgetStatePropertyAll<double>(0),
-          shadowColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
-          surfaceTintColor:
-              const WidgetStatePropertyAll<Color>(Colors.transparent),
-          splashFactory: NoSplash.splashFactory,
-          overlayColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
-          shape: const WidgetStatePropertyAll<OutlinedBorder>(StadiumBorder()),
-          padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
-            EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          ),
-          minimumSize: const WidgetStatePropertyAll<Size>(Size(0, 38)),
+        style: AppButtonStyles.flatPill(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          minimumSize: const Size(0, 38),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          textStyle: textTheme.labelLarge?.copyWith(
+            fontFamily: AppTypography.fontFamily,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          ),
           backgroundColor: WidgetStateProperty.resolveWith((states) {
             if (selected) return palette.warmCream;
             if (states.contains(WidgetState.hovered) ||
@@ -346,12 +341,6 @@ class _DesktopNavLink extends StatelessWidget {
             }
             return BorderSide.none;
           }),
-          textStyle: WidgetStatePropertyAll<TextStyle?>(
-            textTheme.labelLarge?.copyWith(
-              fontFamily: AppTypography.fontFamily,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            ),
-          ),
         ),
         child: Text(label),
       ),

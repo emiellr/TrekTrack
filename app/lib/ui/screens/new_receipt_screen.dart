@@ -11,6 +11,7 @@ import '../../domain/receipt_form_validator.dart';
 import '../../state/providers.dart';
 import '../../theme/app_theme.dart';
 import '../shell/editorial_layout.dart';
+import '../widgets/editorial_error_banner.dart';
 import '../widgets/receipt_items_section.dart';
 import '../widgets/receipt_locked_banner.dart';
 import '../widgets/receipt_photo_section.dart';
@@ -502,24 +503,11 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (_errorMessage != null) ...[
-              Card(
-                elevation: 0,
-                color: palette.negative.surface,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-                  side: BorderSide(color: palette.negative.mid, width: 1),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Text(
-                    _errorMessage!,
-                    key: const Key('receipt-error'),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: palette.negative.ink,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
+              EditorialErrorBanner(
+                textKey: const Key('receipt-error'),
+                message: _errorMessage!,
+                padding: const EdgeInsets.all(14),
+                borderRadius: AppTheme.cardRadius,
               ),
               const SizedBox(height: 16),
             ],
