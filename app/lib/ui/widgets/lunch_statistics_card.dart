@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/currency.dart';
 import '../../domain/lunch_statistics.dart';
+import '../../theme/app_theme.dart';
+import 'editorial_badge_pill.dart';
 
 class LunchStatisticsCard extends StatelessWidget {
   const LunchStatisticsCard({
@@ -14,6 +16,7 @@ class LunchStatisticsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.editorialPalette;
     final activeMembers = stats.activeMemberStats;
     final runLabel = switch (stats.totalLunchRuns) {
       0 => 'Nog geen lunches',
@@ -26,8 +29,14 @@ class LunchStatisticsCard extends StatelessWidget {
 
     return Card(
       key: const Key('lunch-statistics-card'),
+      elevation: 0,
+      color: palette.softCream,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        side: BorderSide(color: palette.borderWarm, width: 1),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -36,84 +45,104 @@ class LunchStatisticsCard extends StatelessWidget {
                 Icon(
                   Icons.insights_outlined,
                   size: 18,
-                  color: theme.colorScheme.primary,
+                  color: palette.sky.ink,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'Lunchstatistieken',
                     style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
+                      color: palette.ink,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-                Text(
-                  runLabel,
-                  key: const Key('lunch-stats-run-count'),
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                const SizedBox(width: 8),
+                EditorialBadgePill(
+                  textKey: const Key('lunch-stats-run-count'),
+                  label: runLabel,
+                  backgroundColor: palette.surface,
+                  borderColor: palette.borderWarm,
+                  foregroundColor: palette.inkMuted,
+                  textStyle: theme.textTheme.labelMedium?.copyWith(
+                    color: palette.inkMuted,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Gem. lunch p.p.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                Expanded(
+                  child: Text(
+                    'Gem. lunch p.p.',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: palette.inkMuted,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 12),
                 Text(
                   avgLabel,
                   key: const Key('lunch-stats-avg-cost'),
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: theme.colorScheme.onSurface,
+                  style: AppTypography.tabularCurrency(
+                    theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: palette.ink,
+                    ),
                   ),
                 ),
               ],
             ),
             if (activeMembers.isNotEmpty) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Text(
                 'Keer betaald',
                 style: theme.textTheme.labelMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                  color: palette.inkMuted,
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
                 runSpacing: 6,
                 children: [
                   for (final stat in activeMembers)
-                    Container(
-                      key: Key('lunch-stats-member-${stat.memberId}'),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: stat.timesPaid > 0
-                            ? theme.colorScheme.secondaryContainer
-                            : theme.colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Text(
-                        '${stat.memberName} · ${stat.timesPaid}×',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: stat.timesPaid > 0
-                              ? theme.colorScheme.onSecondaryContainer
-                              : theme.colorScheme.onSurfaceVariant,
-                          fontWeight: stat.timesPaid > 0
-                              ? FontWeight.w600
-                              : FontWeight.w400,
+                    if (stat.timesPaid > 0)
+                      EditorialBadgePill.tone(
+                        palette.sky,
+                        containerKey: Key('lunch-stats-member-${stat.memberId}'),
+                        label: '${stat.memberName} · ${stat.timesPaid}×',
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
+                        ),
+                        textStyle: AppTypography.tabularCurrency(
+                          theme.textTheme.labelMedium?.copyWith(
+                            color: palette.sky.ink,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      )
+                    else
+                      EditorialBadgePill(
+                        containerKey: Key('lunch-stats-member-${stat.memberId}'),
+                        label: '${stat.memberName} · ${stat.timesPaid}×',
+                        backgroundColor: palette.surface,
+                        borderColor: palette.border,
+                        foregroundColor: palette.inkMuted,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
+                        ),
+                        textStyle: AppTypography.tabularCurrency(
+                          theme.textTheme.labelMedium?.copyWith(
+                            color: palette.inkMuted,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
-                    ),
                 ],
               ),
             ],

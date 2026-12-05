@@ -34,26 +34,26 @@ describe("Forward migration 1733000012 (lunch_cents -> total_cents)", () => {
       });
 
       const anna = await prePb.seedMember({
-        email: "anna@mett.nl",
+        email: "anna@example.com",
         password: "Password123!",
         name: "Anna",
         role: "admin",
       });
       const bram = await prePb.seedMember({
-        email: "bram@mett.nl",
+        email: "bram@example.com",
         password: "Password123!",
         name: "Bram",
         role: "member",
       });
       const clara = await prePb.seedMember({
-        email: "clara@mett.nl",
+        email: "clara@example.com",
         password: "Password123!",
         name: "Clara",
         role: "member",
       });
 
       const suToken = await prePb.superuserToken();
-      const annaTokenPre = (await prePb.authMember("anna@mett.nl", "Password123!")).token;
+      const annaTokenPre = (await prePb.authMember("anna@example.com", "Password123!")).token;
 
       // Seed legacy mixed receipt: €10,00 lunch + €2,50 fruit (Anna pays, Anna & Bram split €5,00 each)
       const mixedRec = await prePb.api("/api/collections/receipts/records", {
@@ -237,7 +237,7 @@ describe("Forward migration 1733000012 (lunch_cents -> total_cents)", () => {
         keepDataDir: true,
       });
 
-      const annaTokenPost = (await postPb.authMember("anna@mett.nl", "Password123!")).token;
+      const annaTokenPost = (await postPb.authMember("anna@example.com", "Password123!")).token;
 
       // 4. Verify receipts were backfilled cleanly and lunch_cents column is gone.
       const postMixed = await postPb.api(`/api/collections/receipts/records/${mixedId}`, {

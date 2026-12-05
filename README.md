@@ -1,6 +1,6 @@
 # TrekTrack
 
-Mett's internal web app for tracking shared daily Albert Heijn lunch runs, maintaining fair rotating payment balances, and separating claimable office fruit expenses.
+An internal web app for tracking shared daily Albert Heijn lunch runs, maintaining fair rotating payment balances, and separating claimable office fruit expenses.
 
 TrekTrack pairs a Dutch mobile-first **Flutter Web** frontend (`app/`) with a **PocketBase** backend (`backend/`) and can be shipped as a **single self-contained binary** (`cmd/trektrack/`) with the Flutter Web app, `pb_migrations`, and `pb_hooks` embedded.
 

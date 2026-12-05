@@ -5,8 +5,8 @@
   "start_url": ".",
   "display": "standalone",
   "background_color": "#FFFFFF",
-  "theme_color": "#00695C",
-  "description": "Mett's gedeelde lunchbalans en kantoorfruit-overzicht.",
+  "theme_color": "#FAB50A",
+  "description": "Gedeelde lunchbalans en kantoorfruit-overzicht.",
   "orientation": "portrait-primary",
   "prefer_related_applications": false,
   "icons": [

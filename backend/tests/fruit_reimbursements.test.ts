@@ -14,34 +14,34 @@ describe("Fruit reimbursements monthly summary view and status transitions", () 
   beforeAll(async () => {
     pb = await startTestPocketBase();
     anna = await pb.seedMember({
-      email: "anna@mett.nl",
+      email: "anna@example.com",
       password: "Password123!",
       name: "Anna Admin",
       role: "admin",
     });
     bram = await pb.seedMember({
-      email: "bram@mett.nl",
+      email: "bram@example.com",
       password: "Password123!",
       name: "Bram Bakker",
       role: "member",
     });
     clara = await pb.seedMember({
-      email: "clara@mett.nl",
+      email: "clara@example.com",
       password: "Password123!",
       name: "Clara Copier",
       role: "member",
     });
     // Start active so we can record a historical fruit receipt, then archive them.
     archivedMember = await pb.seedMember({
-      email: "oud@mett.nl",
+      email: "oud@example.com",
       password: "Password123!",
       name: "Oud Collega",
       role: "member",
       archived: false,
     });
 
-    annaToken = (await pb.authMember("anna@mett.nl", "Password123!")).token;
-    bramToken = (await pb.authMember("bram@mett.nl", "Password123!")).token;
+    annaToken = (await pb.authMember("anna@example.com", "Password123!")).token;
+    bramToken = (await pb.authMember("bram@example.com", "Password123!")).token;
     superuserToken = await pb.superuserToken();
   });
 
@@ -169,7 +169,7 @@ describe("Fruit reimbursements monthly summary view and status transitions", () 
       month: "2026-11",
       member: bram.id,
       member_name: "Bram Bakker",
-      member_email: "bram@mett.nl",
+      member_email: "bram@example.com",
       member_archived: false,
       open_cents: 350,
       reimbursed_cents: 200,
@@ -247,26 +247,26 @@ describe("Fruit reimbursements monthly summary view and status transitions", () 
     const freshPb = await startTestPocketBase();
     try {
       const admin = await freshPb.seedMember({
-        email: "admin@mett.nl",
+        email: "admin@example.com",
         password: "Password123!",
         name: "Anna Admin",
         role: "admin",
       });
       const member = await freshPb.seedMember({
-        email: "bram@mett.nl",
+        email: "bram@example.com",
         password: "Password123!",
         name: "Bram Bakker",
         role: "member",
       });
       const other = await freshPb.seedMember({
-        email: "clara@mett.nl",
+        email: "clara@example.com",
         password: "Password123!",
         name: "Clara Copier",
         role: "member",
       });
 
-      const adminTok = (await freshPb.authMember("admin@mett.nl", "Password123!")).token;
-      const memberTok = (await freshPb.authMember("bram@mett.nl", "Password123!")).token;
+      const adminTok = (await freshPb.authMember("admin@example.com", "Password123!")).token;
+      const memberTok = (await freshPb.authMember("bram@example.com", "Password123!")).token;
 
       // Seed 3 fruit receipts for Bram in 2026-12, 1 lunch-only receipt for Bram in 2026-12,
       // 1 fruit receipt for Bram in 2026-11, and 1 fruit receipt for Clara in 2026-12.

@@ -9,6 +9,9 @@ import '../../domain/member.dart';
 import '../../domain/receipt.dart';
 import '../../domain/receipt_form_validator.dart';
 import '../../state/providers.dart';
+import '../../theme/app_theme.dart';
+import '../shell/editorial_layout.dart';
+import '../widgets/editorial_error_banner.dart';
 import '../widgets/receipt_items_section.dart';
 import '../widgets/receipt_locked_banner.dart';
 import '../widgets/receipt_photo_section.dart';
@@ -364,9 +367,14 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
     final auth = ref.watch(authStateProvider);
     final isAdmin = auth.member?.isAdmin ?? false;
     final theme = Theme.of(context);
+    final palette = context.editorialPalette;
 
     return Scaffold(
       appBar: AppBar(
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        backgroundColor: palette.canvas,
+        foregroundColor: palette.ink,
         title: Text(widget.isEditMode ? 'Bonnetje bewerken' : 'Nieuw bonnetje'),
         leading: IconButton(
           tooltip: 'Terug',
@@ -381,6 +389,14 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
             }
           },
         ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            thickness: 1,
+            color: palette.border,
+          ),
+        ),
       ),
       body: membersAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -393,11 +409,11 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
                 Text(
                   'Kan leden niet laden.',
                   style: theme.textTheme.titleMedium?.copyWith(
-                    color: theme.colorScheme.error,
+                    color: palette.negative.ink,
                   ),
                 ),
                 const SizedBox(height: 12),
-                FilledButton.tonal(
+                OutlinedButton(
                   onPressed: () => ref.invalidate(
                     widget.isEditMode
                         ? allMembersProvider
@@ -477,336 +493,347 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
         (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
       );
 
+    final palette = context.editorialPalette;
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (_errorMessage != null) ...[
-                Card(
-                  color: theme.colorScheme.errorContainer,
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Text(
-                      _errorMessage!,
-                      key: const Key('receipt-error'),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onErrorContainer,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
-              // Date selector
-              InkWell(
-                key: const Key('receipt-date-field'),
-                onTap: _isSubmitting ? null : _pickDate,
-                borderRadius: BorderRadius.circular(12),
-                child: InputDecorator(
-                  decoration: const InputDecoration(
-                    labelText: 'Datum',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.calendar_today_outlined),
-                  ),
-                  child: Text(_nlDateFormat.format(_selectedDate)),
-                ),
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+      child: EditorialContentColumn(
+        maxWidth: 680,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_errorMessage != null) ...[
+              EditorialErrorBanner(
+                textKey: const Key('receipt-error'),
+                message: _errorMessage!,
+                padding: const EdgeInsets.all(14),
+                borderRadius: AppTheme.cardRadius,
               ),
               const SizedBox(height: 16),
-              // Payer selector
-              DropdownButtonFormField<String>(
-                key: const Key('receipt-payer-dropdown'),
-                initialValue: _selectedPayerId,
+            ],
+            // Date selector
+            InkWell(
+              key: const Key('receipt-date-field'),
+              onTap: _isSubmitting ? null : _pickDate,
+              borderRadius: BorderRadius.circular(AppTheme.inputRadius),
+              child: InputDecorator(
                 decoration: const InputDecoration(
-                  labelText: 'Betaler',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.person_outline),
+                  labelText: 'Datum',
+                  prefixIcon: Icon(Icons.calendar_today_outlined),
                 ),
-                items: [
-                  for (final member in sortedAlphabetically)
-                    DropdownMenuItem<String>(
-                      value: member.id,
-                      child: Text(member.displayName),
-                    ),
+                child: Text(
+                  _nlDateFormat.format(_selectedDate),
+                  style: AppTypography.tabularCurrency(
+                    theme.textTheme.bodyMedium,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            // Payer selector
+            DropdownButtonFormField<String>(
+              key: const Key('receipt-payer-dropdown'),
+              initialValue: _selectedPayerId,
+              decoration: const InputDecoration(
+                labelText: 'Betaler',
+                prefixIcon: Icon(Icons.person_outline),
+              ),
+              items: [
+                for (final member in sortedAlphabetically)
+                  DropdownMenuItem<String>(
+                    value: member.id,
+                    child: Text(member.displayName),
+                  ),
+              ],
+              onChanged: _isSubmitting
+                  ? null
+                  : (value) {
+                      setState(() {
+                        _selectedPayerId = value;
+                      });
+                    },
+            ),
+            const SizedBox(height: 16),
+            // Receipt Total input
+            TextField(
+              key: const Key('receipt-total-input'),
+              controller: _totalController,
+              enabled: !_isSubmitting,
+              onChanged: (_) => setState(() {}),
+              style: AppTypography.tabularCurrency(theme.textTheme.bodyLarge),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,€ ]')),
+              ],
+              decoration: const InputDecoration(
+                labelText: 'Totaalbedrag',
+                hintText: '0,00',
+                prefixText: '€ ',
+                helperText:
+                    'Het volledige bedrag op de kassabon, inclusief eventueel kantoorfruit.',
+                helperMaxLines: 2,
+              ),
+            ),
+            const SizedBox(height: 16),
+            // Optional Fruit Total input
+            TextField(
+              key: const Key('receipt-fruit-input'),
+              controller: _fruitController,
+              enabled: !_isSubmitting,
+              style: AppTypography.tabularCurrency(theme.textTheme.bodyLarge),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,€ ]')),
+              ],
+              decoration: const InputDecoration(
+                labelText: 'Fruitbedrag (optioneel)',
+                hintText: '0,00',
+                prefixText: '€ ',
+                helperText:
+                    'Wordt automatisch afgetrokken van het totaalbedrag en telt niet mee voor de lunchbalans.',
+                helperMaxLines: 2,
+              ),
+            ),
+            _buildDerivedLunchSummary(theme, palette),
+            if (widget.isEditMode && isAdmin) ...[
+              const SizedBox(height: 16),
+              DropdownButtonFormField<ReceiptFruitStatus>(
+                key: const Key('receipt-fruit-status-dropdown'),
+                initialValue: _selectedFruitStatus,
+                decoration: const InputDecoration(
+                  labelText: 'Status fruitvergoeding',
+                  prefixIcon: Icon(Icons.verified_outlined),
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: ReceiptFruitStatus.open,
+                    child: Text('Open'),
+                  ),
+                  DropdownMenuItem(
+                    value: ReceiptFruitStatus.reimbursed,
+                    child: Text('Vergoed'),
+                  ),
                 ],
                 onChanged: _isSubmitting
                     ? null
                     : (value) {
-                        setState(() {
-                          _selectedPayerId = value;
-                        });
+                        if (value != null) {
+                          setState(() {
+                            _selectedFruitStatus = value;
+                          });
+                        }
                       },
               ),
-              const SizedBox(height: 16),
-              // Receipt Total input
-              TextField(
-                key: const Key('receipt-total-input'),
-                controller: _totalController,
-                enabled: !_isSubmitting,
-                onChanged: (_) => setState(() {}),
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.,€ ]')),
-                ],
-                decoration: const InputDecoration(
-                  labelText: 'Totaalbedrag',
-                  hintText: '0,00',
-                  prefixText: '€ ',
-                  helperText:
-                      'Het volledige bedrag op de kassabon, inclusief eventueel kantoorfruit.',
-                  helperMaxLines: 2,
-                  border: OutlineInputBorder(),
+            ],
+            const SizedBox(height: 20),
+            // Participants multi-select (hidden for fruit-only receipts)
+            if (_isFruitOnly)
+              Text(
+                'Alleen kantoorfruit: deelnemers zijn niet nodig en de lunchbalans verandert niet.',
+                key: const Key('fruit-only-participants-hint'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: palette.inkMuted,
                 ),
-              ),
-              const SizedBox(height: 16),
-              // Optional Fruit Total input
-              TextField(
-                key: const Key('receipt-fruit-input'),
-                controller: _fruitController,
-                enabled: !_isSubmitting,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.,€ ]')),
-                ],
-                decoration: const InputDecoration(
-                  labelText: 'Fruitbedrag (optioneel)',
-                  hintText: '0,00',
-                  prefixText: '€ ',
-                  helperText:
-                      'Wordt automatisch afgetrokken van het totaalbedrag en telt niet mee voor de lunchbalans.',
-                  helperMaxLines: 2,
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              _buildDerivedLunchSummary(theme),
-              if (widget.isEditMode && isAdmin) ...[
-                const SizedBox(height: 16),
-                DropdownButtonFormField<ReceiptFruitStatus>(
-                  key: const Key('receipt-fruit-status-dropdown'),
-                  initialValue: _selectedFruitStatus,
-                  decoration: const InputDecoration(
-                    labelText: 'Status fruitvergoeding',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.verified_outlined),
-                  ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: ReceiptFruitStatus.open,
-                      child: Text('Open'),
-                    ),
-                    DropdownMenuItem(
-                      value: ReceiptFruitStatus.reimbursed,
-                      child: Text('Vergoed'),
-                    ),
-                  ],
-                  onChanged: _isSubmitting
-                      ? null
-                      : (value) {
-                          if (value != null) {
-                            setState(() {
-                              _selectedFruitStatus = value;
-                            });
-                          }
-                        },
-                ),
-              ],
-              const SizedBox(height: 20),
-              // Participants multi-select (hidden for fruit-only receipts)
-              if (_isFruitOnly)
-                Text(
-                  'Alleen kantoorfruit: deelnemers zijn niet nodig en de lunchbalans verandert niet.',
-                  key: const Key('fruit-only-participants-hint'),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                )
-              else ...[
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
+              )
+            else ...[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: Text(
                       'Deelnemers (${_selectedParticipantIds.length})',
-                      style: theme.textTheme.titleMedium,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: palette.ink,
+                      ),
                     ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        TextButton(
-                          onPressed: _isSubmitting
-                              ? null
-                              : () {
-                                  setState(() {
-                                    _selectedParticipantIds
-                                      ..clear()
-                                      ..addAll(members.map((m) => m.id));
-                                  });
-                                },
-                          child: const Text('Iedereen'),
-                        ),
-                        TextButton(
-                          onPressed: _isSubmitting
-                              ? null
-                              : () {
-                                  setState(() {
-                                    for (final id in _selectedParticipantIds) {
-                                      _clearExtraFor(id);
-                                    }
-                                    _selectedParticipantIds.clear();
-                                  });
-                                },
-                          child: const Text('Niemand'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final member in sortedAlphabetically)
-                      FilterChip(
-                        key: Key('participant-chip-${member.id}'),
-                        label: Text(member.displayName),
-                        selected: _selectedParticipantIds.contains(member.id),
-                        onSelected: _isSubmitting
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextButton(
+                        onPressed: _isSubmitting
                             ? null
-                            : (selected) {
+                            : () {
                                 setState(() {
-                                  if (selected) {
-                                    _selectedParticipantIds.add(member.id);
-                                  } else {
-                                    _selectedParticipantIds.remove(member.id);
-                                    _clearExtraFor(member.id);
-                                  }
+                                  _selectedParticipantIds
+                                    ..clear()
+                                    ..addAll(members.map((m) => m.id));
                                 });
                               },
+                        child: const Text('Iedereen'),
                       ),
-                  ],
-                ),
-                if (_selectedParticipantIds.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  Builder(
-                    builder: (_) {
-                      final splitResult = computeReceiptSplitPreview(
-                        totalRaw: _totalController.text,
-                        fruitRaw: _fruitController.text,
-                        participantIds: _selectedParticipantIds,
-                        rawExtraFor: (memberId) =>
-                            _personalExtraControllers[memberId]?.text ?? '',
-                      );
-                      return ReceiptSplitPreviewCard(
-                        selectedMembers: sortedAlphabetically
-                            .where((m) => _selectedParticipantIds.contains(m.id))
-                            .toList(),
-                        preview: splitResult.preview,
-                        previewWarning: splitResult.warning,
-                        enabled: !_isSubmitting,
-                        extraControllerFor: _extraControllerFor,
-                        onExtraChanged: () => setState(() {}),
-                        amounts: splitResult.amounts,
-                      );
-                    },
+                      TextButton(
+                        onPressed: _isSubmitting
+                            ? null
+                            : () {
+                                setState(() {
+                                  for (final id in _selectedParticipantIds) {
+                                    _clearExtraFor(id);
+                                  }
+                                  _selectedParticipantIds.clear();
+                                });
+                              },
+                        child: const Text('Niemand'),
+                      ),
+                    ],
                   ),
                 ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final member in sortedAlphabetically)
+                    FilterChip(
+                      key: Key('participant-chip-${member.id}'),
+                      label: Text(member.displayName),
+                      selected: _selectedParticipantIds.contains(member.id),
+                      shape: const StadiumBorder(),
+                      backgroundColor: palette.surface,
+                      selectedColor: palette.warmCream,
+                      side: BorderSide(
+                        color: _selectedParticipantIds.contains(member.id)
+                            ? palette.borderWarm
+                            : palette.border,
+                        width: 1,
+                      ),
+                      onSelected: _isSubmitting
+                          ? null
+                          : (selected) {
+                              setState(() {
+                                if (selected) {
+                                  _selectedParticipantIds.add(member.id);
+                                } else {
+                                  _selectedParticipantIds.remove(member.id);
+                                  _clearExtraFor(member.id);
+                                }
+                              });
+                            },
+                    ),
+                ],
+              ),
+              if (_selectedParticipantIds.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Builder(
+                  builder: (_) {
+                    final splitResult = computeReceiptSplitPreview(
+                      totalRaw: _totalController.text,
+                      fruitRaw: _fruitController.text,
+                      participantIds: _selectedParticipantIds,
+                      rawExtraFor: (memberId) =>
+                          _personalExtraControllers[memberId]?.text ?? '',
+                    );
+                    return ReceiptSplitPreviewCard(
+                      selectedMembers: sortedAlphabetically
+                          .where((m) => _selectedParticipantIds.contains(m.id))
+                          .toList(),
+                      preview: splitResult.preview,
+                      previewWarning: splitResult.warning,
+                      enabled: !_isSubmitting,
+                      extraControllerFor: _extraControllerFor,
+                      onExtraChanged: () => setState(() {}),
+                      amounts: splitResult.amounts,
+                    );
+                  },
+                ),
               ],
-              const SizedBox(height: 20),
-              // Optional collapsible Receipt Items section
-              ReceiptItemsSection(
-                drafts: _itemDrafts,
-                expanded: _itemsExpanded,
-                enabled: !_isSubmitting,
-                activeMembers: sortedAlphabetically,
-                onToggleExpanded: () {
-                  setState(() {
-                    _itemsExpanded = !_itemsExpanded;
-                  });
-                },
-                onAddItem: () {
-                  setState(() {
-                    _itemDrafts.add(ReceiptItemDraft());
-                  });
-                },
-                onRemoveItem: (index) {
-                  setState(() {
-                    final removed = _itemDrafts.removeAt(index);
-                    removed.dispose();
-                  });
-                },
-                onCategoryChanged: (index, category) {
-                  setState(() {
-                    _itemDrafts[index].category = category;
-                  });
-                },
-                onAssignedMemberChanged: (index, memberId) {
-                  setState(() {
-                    _itemDrafts[index].assignedToId = memberId;
-                  });
-                },
-              ),
-              const SizedBox(height: 20),
-              if (_shouldShowFruitPhotoReminder) ...[
-                FruitPhotoReminderBanner(
-                  enabled: !_isSubmitting,
-                  onAddPhoto: () => _pickPhoto(preferCamera: false),
-                ),
-                const SizedBox(height: 12),
-              ],
-              // Optional receipt photo
-              ReceiptPhotoSection(
-                selectedPhoto: _selectedPhoto,
-                existingPhotoName:
-                    _hasActiveExistingPhoto ? _existingPhotoName : '',
-                existingPhotoUrl:
-                    _hasActiveExistingPhoto ? _existingPhotoUrl : '',
-                enabled: !_isSubmitting,
-                onPickPhoto: _pickPhoto,
-                onRemovePhoto: _removePhoto,
-              ),
-              const SizedBox(height: 20),
-              // Optional note
-              TextField(
-                key: const Key('receipt-note-input'),
-                controller: _noteController,
-                enabled: !_isSubmitting,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Notitie (optioneel)',
-                  hintText: 'Bijv. Albert Heijn broodjes en fruit',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 24),
-              FilledButton.icon(
-                key: const Key('receipt-submit'),
-                onPressed: _isSubmitting ? null : () => _submit(members),
-                icon: _isSubmitting
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.check),
-                label: Text(
-                  widget.isEditMode
-                      ? 'Wijzigingen opslaan'
-                      : 'Bonnetje opslaan',
-                ),
-              ),
             ],
-          ),
+            const SizedBox(height: 20),
+            // Optional collapsible Receipt Items section
+            ReceiptItemsSection(
+              drafts: _itemDrafts,
+              expanded: _itemsExpanded,
+              enabled: !_isSubmitting,
+              activeMembers: sortedAlphabetically,
+              onToggleExpanded: () {
+                setState(() {
+                  _itemsExpanded = !_itemsExpanded;
+                });
+              },
+              onAddItem: () {
+                setState(() {
+                  _itemDrafts.add(ReceiptItemDraft());
+                });
+              },
+              onRemoveItem: (index) {
+                setState(() {
+                  final removed = _itemDrafts.removeAt(index);
+                  removed.dispose();
+                });
+              },
+              onCategoryChanged: (index, category) {
+                setState(() {
+                  _itemDrafts[index].category = category;
+                });
+              },
+              onAssignedMemberChanged: (index, memberId) {
+                setState(() {
+                  _itemDrafts[index].assignedToId = memberId;
+                });
+              },
+            ),
+            const SizedBox(height: 20),
+            if (_shouldShowFruitPhotoReminder) ...[
+              FruitPhotoReminderBanner(
+                enabled: !_isSubmitting,
+                onAddPhoto: () => _pickPhoto(preferCamera: false),
+              ),
+              const SizedBox(height: 12),
+            ],
+            // Optional receipt photo
+            ReceiptPhotoSection(
+              selectedPhoto: _selectedPhoto,
+              existingPhotoName:
+                  _hasActiveExistingPhoto ? _existingPhotoName : '',
+              existingPhotoUrl:
+                  _hasActiveExistingPhoto ? _existingPhotoUrl : '',
+              enabled: !_isSubmitting,
+              onPickPhoto: _pickPhoto,
+              onRemovePhoto: _removePhoto,
+            ),
+            const SizedBox(height: 20),
+            // Optional note
+            TextField(
+              key: const Key('receipt-note-input'),
+              controller: _noteController,
+              enabled: !_isSubmitting,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Notitie (optioneel)',
+                hintText: 'Bijv. Albert Heijn broodjes en fruit',
+              ),
+            ),
+            const SizedBox(height: 24),
+            FilledButton.icon(
+              key: const Key('receipt-submit'),
+              style: AppButtonStyles.primary(context),
+              onPressed: _isSubmitting ? null : () => _submit(members),
+              icon: _isSubmitting
+                  ? SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: palette.onStructuralCta,
+                      ),
+                    )
+                  : const Icon(Icons.check),
+              label: Text(
+                widget.isEditMode
+                    ? 'Wijzigingen opslaan'
+                    : 'Bonnetje opslaan',
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildDerivedLunchSummary(ThemeData theme) {
+  Widget _buildDerivedLunchSummary(ThemeData theme, EditorialPalette palette) {
     final resolved = _resolvedAmounts;
     final amounts = resolved.amounts;
     final isError = amounts == null && resolved.error != null;
@@ -826,23 +853,28 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
       padding: const EdgeInsets.only(top: 12),
       child: Container(
         key: const Key('derived-lunch-summary'),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: isError
-              ? theme.colorScheme.errorContainer
-              : theme.colorScheme.secondaryContainer,
-          borderRadius: BorderRadius.circular(8),
+          color: isError ? palette.negative.surface : palette.sky.surface,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isError ? palette.negative.mid : palette.sky.mid,
+            width: 1,
+          ),
         ),
         child: Text(
           message,
-          style: isError
-              ? theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onErrorContainer,
-                )
-              : theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSecondaryContainer,
-                  fontWeight: FontWeight.w500,
-                ),
+          style: AppTypography.tabularCurrency(
+            isError
+                ? theme.textTheme.bodySmall?.copyWith(
+                    color: palette.negative.ink,
+                    fontWeight: FontWeight.w500,
+                  )
+                : theme.textTheme.bodyMedium?.copyWith(
+                    color: palette.sky.ink,
+                    fontWeight: FontWeight.w600,
+                  ),
+          ),
         ),
       ),
     );

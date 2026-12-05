@@ -30,9 +30,9 @@ void main() {
           configuredUrl: '',
           isWeb: true,
           isReleaseMode: true,
-          baseUri: Uri.parse('https://trektrack.mett.nl:8443/sub/#/bonnetje'),
+          baseUri: Uri.parse('https://trektrack.example.com:8443/sub/#/bonnetje'),
         ),
-        'https://trektrack.mett.nl:8443',
+        'https://trektrack.example.com:8443',
       );
       expect(
         resolvePocketBaseUrl(
@@ -63,7 +63,7 @@ void main() {
           configuredUrl: '',
           isWeb: false,
           isReleaseMode: true,
-          baseUri: Uri.parse('https://trektrack.mett.nl/'),
+          baseUri: Uri.parse('https://trektrack.example.com/'),
         ),
         defaultLocalPocketBaseUrl,
       );

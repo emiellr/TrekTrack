@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/receipt.dart';
+import '../../theme/app_theme.dart';
 
 /// Reusable form section for attaching, previewing, replacing, and removing
 /// an optional receipt photo.
@@ -28,13 +29,20 @@ class ReceiptPhotoSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.editorialPalette;
     final displayName =
         selectedPhoto?.filename ?? existingPhotoName;
 
-    return Card.outlined(
+    return Card(
+      elevation: 0,
       margin: EdgeInsets.zero,
+      color: palette.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        side: BorderSide(color: palette.border, width: 1),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -42,13 +50,17 @@ class ReceiptPhotoSection extends StatelessWidget {
               children: [
                 Icon(
                   Icons.receipt_long_outlined,
-                  color: theme.colorScheme.primary,
+                  size: 20,
+                  color: palette.ink,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'Foto van het bonnetje (optioneel)',
-                    style: theme.textTheme.titleSmall,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: palette.ink,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ],
@@ -58,7 +70,7 @@ class ReceiptPhotoSection extends StatelessWidget {
               Text(
                 'Handig als bewijs voor de maandelijkse fruitvergoeding en transparantie.',
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                  color: palette.inkMuted,
                 ),
               ),
               const SizedBox(height: 12),
@@ -83,19 +95,19 @@ class ReceiptPhotoSection extends StatelessWidget {
             ] else ...[
               ClipRRect(
                 key: const Key('receipt-photo-preview'),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(10),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: 220),
                   child: selectedPhoto != null
                       ? Image.memory(
                           selectedPhoto!.bytes,
                           fit: BoxFit.contain,
-                          errorBuilder: (_, _, _) => _brokenPreview(theme),
+                          errorBuilder: (_, _, _) => _brokenPreview(palette),
                         )
                       : Image.network(
                           existingPhotoUrl,
                           fit: BoxFit.contain,
-                          errorBuilder: (_, _, _) => _brokenPreview(theme),
+                          errorBuilder: (_, _, _) => _brokenPreview(palette),
                         ),
                 ),
               ),
@@ -104,7 +116,7 @@ class ReceiptPhotoSection extends StatelessWidget {
                 Text(
                   displayName,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                    color: palette.inkMuted,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -135,14 +147,14 @@ class ReceiptPhotoSection extends StatelessWidget {
     );
   }
 
-  Widget _brokenPreview(ThemeData theme) {
+  Widget _brokenPreview(EditorialPalette palette) {
     return Container(
       height: 120,
-      color: theme.colorScheme.surfaceContainerHighest,
+      color: palette.surfaceSubtle,
       alignment: Alignment.center,
       child: Icon(
         Icons.image_not_supported_outlined,
-        color: theme.colorScheme.onSurfaceVariant,
+        color: palette.inkMuted,
       ),
     );
   }
@@ -163,18 +175,24 @@ class FruitPhotoReminderBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.editorialPalette;
     return Card(
       key: const Key('fruit-photo-reminder'),
+      elevation: 0,
       margin: EdgeInsets.zero,
-      color: theme.colorScheme.tertiaryContainer,
+      color: palette.amber.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        side: BorderSide(color: palette.amber.mid, width: 1),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(
               Icons.lightbulb_outline,
-              color: theme.colorScheme.onTertiaryContainer,
+              color: palette.amber.ink,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -184,18 +202,18 @@ class FruitPhotoReminderBanner extends StatelessWidget {
                   Text(
                     'Tip: voeg een foto van het bonnetje toe voor de fruitvergoeding.',
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: theme.colorScheme.onTertiaryContainer,
+                      fontWeight: FontWeight.w700,
+                      color: palette.amber.ink,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     'Geen foto bij de hand? Je kunt het bonnetje gewoon zonder foto opslaan.',
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onTertiaryContainer,
+                      color: palette.ink,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   OutlinedButton.icon(
                     key: const Key('reminder-add-photo-button'),
                     onPressed: enabled ? onAddPhoto : null,

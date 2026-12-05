@@ -13,21 +13,21 @@ void main() {
   final anna = Member(
     id: 'm1',
     name: 'Anna Admin',
-    email: 'anna@mett.nl',
+    email: 'anna@example.com',
     role: MemberRole.admin,
     balanceCents: 0,
   );
   final bram = Member(
     id: 'm2',
     name: 'Bram Bakker',
-    email: 'bram@mett.nl',
+    email: 'bram@example.com',
     role: MemberRole.member,
     balanceCents: 0,
   );
   final clara = Member(
     id: 'm3',
     name: 'Clara Copier',
-    email: 'clara@mett.nl',
+    email: 'clara@example.com',
     role: MemberRole.member,
     balanceCents: 0,
   );

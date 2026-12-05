@@ -38,20 +38,20 @@ describe("Member authentication and roles", () => {
 
   test("admin can create member accounts and members can sign in with email and password", async () => {
     await pb.seedMember({
-      email: "admin@mett.nl",
+      email: "admin@example.com",
       password: "AdminPassword123!",
       name: "Anna Admin",
       role: "admin",
     });
 
-    const adminAuth = await pb.authMember("admin@mett.nl", "AdminPassword123!");
+    const adminAuth = await pb.authMember("admin@example.com", "AdminPassword123!");
     expect(adminAuth.record.role).toBe("admin");
 
     const createRes = await pb.api("/api/collections/users/records", {
       method: "POST",
       token: adminAuth.token,
       body: {
-        email: "bram@mett.nl",
+        email: "bram@example.com",
         emailVisibility: true,
         password: "MemberPassword123!",
         passwordConfirm: "MemberPassword123!",
@@ -64,7 +64,7 @@ describe("Member authentication and roles", () => {
     expect(createRes.data.role).toBe("member");
     expect(createRes.data.archived).toBe(false);
 
-    const memberAuth = await pb.authMember("bram@mett.nl", "MemberPassword123!");
+    const memberAuth = await pb.authMember("bram@example.com", "MemberPassword123!");
     expect(memberAuth.record.name).toBe("Bram Bakker");
     expect(memberAuth.record.role).toBe("member");
 
@@ -72,7 +72,7 @@ describe("Member authentication and roles", () => {
       method: "POST",
       token: memberAuth.token,
       body: {
-        email: "clara@mett.nl",
+        email: "clara@example.com",
         password: "MemberPassword123!",
         passwordConfirm: "MemberPassword123!",
         name: "Clara",
@@ -84,20 +84,20 @@ describe("Member authentication and roles", () => {
 
   test("member cannot self-escalate role or archived, while admin can manage member roles and archiving", async () => {
     const admin = await pb.seedMember({
-      email: "admin-roles@mett.nl",
+      email: "admin-roles@example.com",
       password: "AdminPassword123!",
       name: "Admin Rollen",
       role: "admin",
     });
     const member = await pb.seedMember({
-      email: "daan@mett.nl",
+      email: "daan@example.com",
       password: "MemberPassword123!",
       name: "Daan de Vries",
       role: "member",
     });
 
-    const memberAuth = await pb.authMember("daan@mett.nl", "MemberPassword123!");
-    const adminAuth = await pb.authMember("admin-roles@mett.nl", "AdminPassword123!");
+    const memberAuth = await pb.authMember("daan@example.com", "MemberPassword123!");
+    const adminAuth = await pb.authMember("admin-roles@example.com", "AdminPassword123!");
 
     // Member cannot escalate own role to admin
     const escalateRole = await pb.api(`/api/collections/users/records/${member.id}`, {
@@ -147,19 +147,19 @@ describe("Member authentication and roles", () => {
 
   test("signed-in member can refresh auth session and cannot delete members", async () => {
     const member = await pb.seedMember({
-      email: "henk@mett.nl",
+      email: "henk@example.com",
       password: "MemberPassword123!",
       name: "Henk",
       role: "member",
     });
     const other = await pb.seedMember({
-      email: "iris@mett.nl",
+      email: "iris@example.com",
       password: "MemberPassword123!",
       name: "Iris",
       role: "member",
     });
 
-    const memberAuth = await pb.authMember("henk@mett.nl", "MemberPassword123!");
+    const memberAuth = await pb.authMember("henk@example.com", "MemberPassword123!");
 
     const refreshRes = await pb.api("/api/collections/users/auth-refresh", {
       method: "POST",

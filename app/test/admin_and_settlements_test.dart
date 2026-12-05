@@ -6,6 +6,7 @@ import 'package:trektrack/domain/currency.dart';
 import 'package:trektrack/domain/member.dart';
 import 'package:trektrack/routing/app_router.dart';
 import 'package:trektrack/state/providers.dart';
+import 'package:trektrack/theme/app_theme.dart';
 
 import 'fakes/in_memory_trektrack_repository.dart';
 
@@ -13,21 +14,21 @@ void main() {
   final anna = Member(
     id: 'm1',
     name: 'Anna Admin',
-    email: 'anna@mett.nl',
+    email: 'anna@example.com',
     role: MemberRole.admin,
     balanceCents: 0,
   );
   final bram = Member(
     id: 'm2',
     name: 'Bram Bakker',
-    email: 'bram@mett.nl',
+    email: 'bram@example.com',
     role: MemberRole.member,
     balanceCents: -400,
   );
   final oud = Member(
     id: 'm3',
     name: 'Oud Collega',
-    email: 'oud@mett.nl',
+    email: 'oud@example.com',
     role: MemberRole.member,
     archived: true,
     balanceCents: 650,
@@ -118,7 +119,7 @@ void main() {
       );
       await tester.enterText(
         find.byKey(const Key('admin-member-email-input')),
-        'daan@mett.nl',
+        'daan@example.com',
       );
       await tester.enterText(
         find.byKey(const Key('admin-member-password-input')),
@@ -303,6 +304,130 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('-€ 4,00'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'admin screen renders flat editorial tabs, hairline-bordered member rows with Admin/Archived pills and tabular balances, flat member dialog, and clean settlement form card in light and dark modes',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      for (final entry in [
+        (Brightness.light, EditorialPalette.light),
+        (Brightness.dark, EditorialPalette.dark),
+      ]) {
+        final (brightness, expectedPalette) = entry;
+        tester.platformDispatcher.platformBrightnessTestValue = brightness;
+
+        final repo = InMemoryTrekTrackRepository(
+          members: [anna, bram, oud],
+          initialSession: anna,
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [trekTrackRepositoryProvider.overrideWithValue(repo)],
+            child: const TrekTrackApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Beheer'));
+        await tester.pumpAndSettle();
+
+        // Flat editorial TabBar (no Material splash, ink label, hairline divider)
+        final tabBar = tester.widget<TabBar>(find.byType(TabBar));
+        expect(tabBar.labelColor, expectedPalette.ink);
+        expect(tabBar.unselectedLabelColor, expectedPalette.inkMuted);
+        expect(tabBar.dividerColor, expectedPalette.border);
+        expect(tabBar.splashFactory, NoSplash.splashFactory);
+
+        // Member rows render flat with hairline borders and editorial pills (no stock Material Chip)
+        expect(find.byType(Chip), findsNothing);
+
+        final annaCard = tester.widget<Card>(
+          find.byKey(const Key('admin-member-tile-m1')),
+        );
+        expect(annaCard.elevation ?? 0, 0);
+
+        final adminBadgeText = tester.widget<Text>(
+          find.descendant(
+            of: find.byKey(const Key('admin-member-tile-m1')),
+            matching: find.text('Beheerder'),
+          ),
+        );
+        expect(adminBadgeText.style?.color, expectedPalette.lavender.ink);
+
+        final archivedBadgeText = tester.widget<Text>(
+          find.descendant(
+            of: find.byKey(const Key('admin-member-tile-m3')),
+            matching: find.text('Gearchiveerd'),
+          ),
+        );
+        expect(archivedBadgeText.style?.color, expectedPalette.amber.ink);
+
+        // Tabular Lunch Balances use semantic positive/negative/neutral ink colors
+        final negativeBalance = tester.widget<Text>(
+          find.descendant(
+            of: find.byKey(const Key('admin-member-tile-m2')),
+            matching: find.text('-€ 4,00'),
+          ),
+        );
+        expect(negativeBalance.style?.color, expectedPalette.negative.ink);
+        expect(
+          negativeBalance.style?.fontFeatures,
+          contains(const FontFeature.tabularFigures()),
+        );
+
+        final positiveBalance = tester.widget<Text>(
+          find.descendant(
+            of: find.byKey(const Key('admin-member-tile-m3')),
+            matching: find.text('€ 6,50'),
+          ),
+        );
+        expect(positiveBalance.style?.color, expectedPalette.positive.ink);
+        expect(
+          positiveBalance.style?.fontFeatures,
+          contains(const FontFeature.tabularFigures()),
+        );
+
+        // Flat Member creation dialog with pill buttons
+        await tester.tap(find.byKey(const Key('admin-add-member-button')));
+        await tester.pumpAndSettle();
+
+        final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
+        expect(dialog.elevation ?? 0, 0);
+        expect(
+          find.widgetWithText(FilledButton, 'Toevoegen'),
+          findsOneWidget,
+        );
+        expect(
+          find.widgetWithText(TextButton, 'Annuleren'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.widgetWithText(TextButton, 'Annuleren'));
+        await tester.pumpAndSettle();
+
+        // Settlements tab renders flat form card with primary pill submit CTA
+        await tester.tap(find.byKey(const Key('admin-tab-settlements')));
+        await tester.pumpAndSettle();
+
+        final formCard = tester.widget<Card>(
+          find.ancestor(
+            of: find.byKey(const Key('settlement-submit')),
+            matching: find.byType(Card),
+          ).first,
+        );
+        expect(formCard.elevation ?? 0, 0);
+        expect(
+          tester.widget(find.byKey(const Key('settlement-submit'))),
+          isA<FilledButton>(),
+        );
+      }
+      tester.platformDispatcher.clearPlatformBrightnessTestValue();
     },
   );
 }
