@@ -233,10 +233,17 @@ class _ReceiptDetailScreenState extends ConsumerState<ReceiptDetailScreen> {
                               value: _memberName(membersById, receipt.payerId),
                             ),
                             _DetailRow(
+                              key: const Key('receipt-detail-total'),
+                              label: 'Totaalbedrag',
+                              value: formatEuro(receipt.totalCents),
+                            ),
+                            _DetailRow(
+                              key: const Key('receipt-detail-lunch'),
                               label: 'Lunchtotaal',
                               value: formatEuro(receipt.lunchCents),
                             ),
                             _DetailRow(
+                              key: const Key('receipt-detail-fruit'),
                               label: 'Fruittotaal',
                               value: formatEuro(receipt.fruitCents),
                             ),
@@ -465,6 +472,7 @@ class _ReceiptDetailScreenState extends ConsumerState<ReceiptDetailScreen> {
 
 class _DetailRow extends StatelessWidget {
   const _DetailRow({
+    super.key,
     required this.label,
     required this.value,
   });

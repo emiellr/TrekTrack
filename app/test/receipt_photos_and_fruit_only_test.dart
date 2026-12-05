@@ -123,7 +123,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('bon-definitief.png'), findsOneWidget);
 
-      await tester.enterText(find.byKey(const Key('receipt-lunch-input')), '10,00');
+      await tester.enterText(find.byKey(const Key('receipt-total-input')), '14,50');
       await tester.enterText(find.byKey(const Key('receipt-fruit-input')), '4,50');
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const Key('participant-chip-m1')));
@@ -138,6 +138,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(repo.receipts, hasLength(1));
+      expect(repo.receipts.first.totalCents, 1450);
+      expect(repo.receipts.first.fruitCents, 450);
+      expect(repo.receipts.first.lunchCents, 1000);
       expect(repo.receipts.first.participants, hasLength(2));
       expect(repo.receipts.first.photo, 'bon-definitief.png');
       expect(repo.receipts.first.photoUrl, isNotEmpty);
@@ -209,13 +212,16 @@ void main() {
 
       expect(find.text('Lunchbalans'), findsOneWidget);
       expect(repo.receipts, hasLength(1));
+      expect(repo.receipts.first.totalCents, 550);
       expect(repo.receipts.first.fruitCents, 550);
+      expect(repo.receipts.first.lunchCents, 0);
+      expect(repo.receipts.first.participants, isEmpty);
       expect(repo.receipts.first.photo, isEmpty);
     },
   );
 
   testWidgets(
-    'member can submit a fruit-only receipt with €0 lunch and zero participants without affecting Lunch Balances',
+    'fruit-only receipt rejects explicit €0,00 total with positive fruit, and succeeds with equal Totaalbedrag & Fruitbedrag without affecting Lunch Balances',
     (tester) async {
       final repo = InMemoryTrekTrackRepository(
         members: [
@@ -246,10 +252,33 @@ void main() {
       await tester.tap(find.byKey(const Key('new-receipt-button')));
       await tester.pumpAndSettle();
 
-      // Enter €0,00 lunch and €8,50 fruit, zero participants selected
-      await tester.enterText(find.byKey(const Key('receipt-lunch-input')), '0,00');
+      // Explicit €0,00 Totaalbedrag with €8,50 Fruitbedrag must be rejected (Fruit > Total)
+      await tester.enterText(find.byKey(const Key('receipt-total-input')), '0,00');
       await tester.enterText(find.byKey(const Key('receipt-fruit-input')), '8,50');
       await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('fruit-only-participants-hint')), findsNothing);
+      await tester.ensureVisible(find.byKey(const Key('receipt-submit')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('receipt-submit')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('receipt-error')), findsOneWidget);
+      expect(repo.receipts, isEmpty);
+
+      // Mode 1: Enter €8,50 Totaalbedrag and €8,50 Fruitbedrag -> derived €0,00 lunch, zero participants needed
+      await tester.ensureVisible(find.byKey(const Key('receipt-total-input')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('receipt-total-input')), '8,50');
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('derived-lunch-summary')),
+          matching: find.text('Lunchbedrag: € 0,00 (totaal € 8,50 − fruit € 8,50)'),
+        ),
+        findsOneWidget,
+      );
 
       // Clear hint that participants are optional for fruit-only receipts
       expect(find.byKey(const Key('fruit-only-participants-hint')), findsOneWidget);
@@ -270,12 +299,70 @@ void main() {
       expect(find.text('€ 2,50'), findsOneWidget);
       expect(find.text('-€ 2,50'), findsOneWidget);
 
-      // Receipt persisted as fruit-only with zero participants and attached photo
+      // Receipt persisted as fruit-only with totalCents == fruitCents == 850, zero participants and attached photo
       expect(repo.receipts, hasLength(1));
+      expect(repo.receipts.first.totalCents, 850);
       expect(repo.receipts.first.lunchCents, 0);
       expect(repo.receipts.first.fruitCents, 850);
       expect(repo.receipts.first.participants, isEmpty);
       expect(repo.receipts.first.photo, 'kantoorfruit.png');
+    },
+  );
+
+  testWidgets(
+    'member can submit a fruit-only receipt by leaving Totaalbedrag blank and entering only Fruitbedrag',
+    (tester) async {
+      final repo = InMemoryTrekTrackRepository(
+        members: [
+          anna.copyWith(balanceCents: 250),
+          bram.copyWith(balanceCents: -250),
+        ],
+        initialSession: anna,
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            trekTrackRepositoryProvider.overrideWithValue(repo),
+          ],
+          child: const TrekTrackApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('new-receipt-button')));
+      await tester.pumpAndSettle();
+
+      // Leave Totaalbedrag blank and enter €8,50 in Fruitbedrag
+      await tester.enterText(find.byKey(const Key('receipt-fruit-input')), '8,50');
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('derived-lunch-summary')),
+          matching: find.text('Lunchbedrag: € 0,00 (totaal € 8,50 − fruit € 8,50)'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('fruit-only-participants-hint')), findsOneWidget);
+      expect(find.byKey(const Key('shared-pool-summary')), findsNothing);
+
+      await tester.ensureVisible(find.byKey(const Key('receipt-submit')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('receipt-submit')));
+      await tester.pumpAndSettle();
+
+      // Back on Dashboard with unchanged Lunch Balances
+      expect(find.text('Lunchbalans'), findsOneWidget);
+      expect(find.text('€ 2,50'), findsOneWidget);
+      expect(find.text('-€ 2,50'), findsOneWidget);
+
+      // Normalized to totalCents = 850, fruitCents = 850, derived lunchCents = 0
+      expect(repo.receipts, hasLength(1));
+      expect(repo.receipts.first.totalCents, 850);
+      expect(repo.receipts.first.fruitCents, 850);
+      expect(repo.receipts.first.lunchCents, 0);
+      expect(repo.receipts.first.participants, isEmpty);
     },
   );
 
@@ -290,7 +377,7 @@ void main() {
             id: 'r_photo_edit',
             date: DateTime(2026, 12, 4),
             payerId: anna.id,
-            lunchCents: 0,
+            totalCents: 450,
             fruitCents: 450,
             fruitStatus: ReceiptFruitStatus.open,
             photo: 'existing-bon.png',
@@ -320,6 +407,17 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('receipt-edit-button')));
       await tester.pumpAndSettle();
+
+      // Fruit-only edit mode pre-fills both Totaalbedrag and Fruitbedrag with 4,50
+      final totalField = tester.widget<TextField>(
+        find.byKey(const Key('receipt-total-input')),
+      );
+      final fruitField = tester.widget<TextField>(
+        find.byKey(const Key('receipt-fruit-input')),
+      );
+      expect(totalField.controller?.text, '4,50');
+      expect(fruitField.controller?.text, '4,50');
+      expect(find.byKey(const Key('fruit-only-participants-hint')), findsOneWidget);
 
       // Existing photo preview and filename are displayed; fruit reminder is hidden
       expect(find.byKey(const Key('receipt-photo-preview')), findsOneWidget);

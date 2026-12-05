@@ -50,11 +50,11 @@ void main() {
       await tester.tap(find.byKey(const Key('new-receipt-button')));
       await tester.pumpAndSettle();
 
-      // Select all three participants and enter €15,00 lunch
+      // Select all three participants and enter €15,00 total (no fruit)
       await tester.tap(find.byKey(const Key('participant-chip-m1')));
       await tester.tap(find.byKey(const Key('participant-chip-m2')));
       await tester.tap(find.byKey(const Key('participant-chip-m3')));
-      await tester.enterText(find.byKey(const Key('receipt-lunch-input')), '15,00');
+      await tester.enterText(find.byKey(const Key('receipt-total-input')), '15,00');
       await tester.pumpAndSettle();
 
       // Equal split live preview: Shared Pool € 15,00 -> € 5,00 each
@@ -172,7 +172,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('participant-chip-m1')));
       await tester.tap(find.byKey(const Key('participant-chip-m2')));
-      await tester.enterText(find.byKey(const Key('receipt-lunch-input')), '10,00');
+      await tester.enterText(find.byKey(const Key('receipt-total-input')), '10,00');
       await tester.pumpAndSettle();
 
       // Enter Personal Extras totaling € 11,00 (> € 10,00)
@@ -207,6 +207,103 @@ void main() {
   );
 
   testWidgets(
+    'validates Personal Extras against derived Lunch Total (rejects €9 extra on €10 total − €2 fruit; accepts €3 extra with €5 Shared Pool)',
+    (tester) async {
+      final repo = InMemoryTrekTrackRepository(
+        members: [anna, bram, clara],
+        initialSession: anna,
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [trekTrackRepositoryProvider.overrideWithValue(repo)],
+          child: const TrekTrackApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('new-receipt-button')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byKey(const Key('receipt-total-input')), '10,00');
+      await tester.enterText(find.byKey(const Key('receipt-fruit-input')), '2,00');
+      await tester.tap(find.byKey(const Key('participant-chip-m1')));
+      await tester.tap(find.byKey(const Key('participant-chip-m2')));
+      await tester.pumpAndSettle();
+
+      // Split preview displays fruit deduction breakdown
+      expect(
+        find.byKey(const Key('split-preview-lunch-breakdown')),
+        findsOneWidget,
+      );
+
+      // Enter €9,00 Personal Extra for Anna (<= €10,00 Receipt Total, but > €8,00 derived Lunch Total)
+      await tester.ensureVisible(find.byKey(const Key('personal-extra-input-m1')));
+      await tester.enterText(find.byKey(const Key('personal-extra-input-m1')), '9,00');
+      await tester.pumpAndSettle();
+
+      // Live preview warns against derived €8,00 Lunch Total
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('shared-pool-summary')),
+          matching: find.textContaining('€ 8,00'),
+        ),
+        findsOneWidget,
+      );
+
+      // Submission is blocked
+      await tester.ensureVisible(find.byKey(const Key('receipt-submit')));
+      await tester.tap(find.byKey(const Key('receipt-submit')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('receipt-error')), findsOneWidget);
+      expect(repo.receipts, isEmpty);
+
+      // Lower Personal Extra to €3,00 -> Shared Pool = €8,00 - €3,00 = €5,00 (€2,50 each)
+      // Anna share = €5,50, Bram share = €2,50
+      await tester.ensureVisible(find.byKey(const Key('personal-extra-input-m1')));
+      await tester.enterText(find.byKey(const Key('personal-extra-input-m1')), '3,00');
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('shared-pool-summary')),
+          matching: find.textContaining('€ 5,00'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('participant-share-m1')),
+          matching: find.text('€ 5,50'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('participant-share-m2')),
+          matching: find.text('€ 2,50'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.ensureVisible(find.byKey(const Key('receipt-submit')));
+      await tester.tap(find.byKey(const Key('receipt-submit')));
+      await tester.pumpAndSettle();
+
+      // Dashboard balances: Anna paid €8,00 lunch - €5,50 share = +€2,50; Bram = -€2,50
+      expect(find.text('Lunchbalans'), findsOneWidget);
+      expect(find.text('€ 2,50'), findsOneWidget);
+      expect(find.text('-€ 2,50'), findsOneWidget);
+
+      expect(repo.receipts, hasLength(1));
+      expect(repo.receipts.first.totalCents, 1000);
+      expect(repo.receipts.first.fruitCents, 200);
+      expect(repo.receipts.first.lunchCents, 800);
+    },
+  );
+
+  testWidgets(
     'optional Receipt Items section starts collapsed and persists added lunch, fruit, and other items',
     (tester) async {
       final repo = InMemoryTrekTrackRepository(
@@ -228,10 +325,10 @@ void main() {
       // Collapsed by default so quick total-only entry is unobstructed
       expect(find.byKey(const Key('add-receipt-item-button')), findsNothing);
 
-      // Fill totals and participants
+      // Fill totals and participants (€17,00 total - €4,50 fruit = €12,50 lunch)
       await tester.tap(find.byKey(const Key('participant-chip-m1')));
       await tester.tap(find.byKey(const Key('participant-chip-m2')));
-      await tester.enterText(find.byKey(const Key('receipt-lunch-input')), '12,50');
+      await tester.enterText(find.byKey(const Key('receipt-total-input')), '17,00');
       await tester.enterText(find.byKey(const Key('receipt-fruit-input')), '4,50');
       await tester.pumpAndSettle();
 
@@ -342,7 +439,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('participant-chip-m1')));
-      await tester.enterText(find.byKey(const Key('receipt-lunch-input')), '5,00');
+      await tester.enterText(find.byKey(const Key('receipt-total-input')), '5,00');
 
       await tester.ensureVisible(find.byKey(const Key('receipt-items-toggle')));
       await tester.tap(find.byKey(const Key('receipt-items-toggle')));

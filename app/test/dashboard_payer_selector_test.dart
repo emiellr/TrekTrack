@@ -219,7 +219,7 @@ void main() {
           date: DateTime(2026, 12, 3),
           payerId: daan.id,
           participantIds: [daan.id, zoe.id],
-          lunchCents: 1000,
+          totalCents: 1000,
         ),
       );
       await tester.pumpAndSettle();
@@ -299,7 +299,7 @@ void main() {
 
       // Submit € 10,00 directly with the pre-filled payer and participants
       await tester.enterText(
-        find.byKey(const Key('receipt-lunch-input')),
+        find.byKey(const Key('receipt-total-input')),
         '10,00',
       );
       await tester.ensureVisible(find.byKey(const Key('receipt-submit')));
@@ -349,7 +349,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(
-        find.byKey(const Key('receipt-lunch-input')),
+        find.byKey(const Key('receipt-total-input')),
         '12,00',
       );
       await tester.ensureVisible(find.byKey(const Key('receipt-submit')));
