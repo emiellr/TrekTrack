@@ -168,9 +168,8 @@ class _ReceiptDetailScreenState extends ConsumerState<ReceiptDetailScreen> {
             );
           }
 
-          final isReimbursed =
-              receipt.fruitStatus == ReceiptFruitStatus.reimbursed;
-          final isLockedForMember = isReimbursed && !isAdmin;
+          final isReimbursed = receipt.isReimbursed;
+          final isLockedForMember = receipt.isLockedFor(auth.member);
 
           return SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
@@ -196,8 +195,7 @@ class _ReceiptDetailScreenState extends ConsumerState<ReceiptDetailScreen> {
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Text(
-                                  'Dit bonnetje is vergrendeld omdat de fruitvergoeding al is vergoed. '
-                                  'Alleen een beheerder kan dit bonnetje bewerken of verwijderen.',
+                                  receiptLockedMessage,
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     color:
                                         theme.colorScheme.onSecondaryContainer,

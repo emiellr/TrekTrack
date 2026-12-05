@@ -3,6 +3,15 @@
 const VALID_SOURCES = ["manual", "ocr", "ah_api"];
 const VALID_FRUIT_STATUSES = ["open", "reimbursed"];
 const VALID_ITEM_CATEGORIES = ["lunch", "fruit", "other"];
+const RECEIPT_LOCKED_MESSAGE =
+  "Dit bonnetje is vergrendeld omdat de fruitvergoeding al is vergoed. Alleen een beheerder kan het wijzigen.";
+
+function isAdminAuth(authRecord, options) {
+  const opts = options || {};
+  return Boolean(
+    opts.isSuperuser || (authRecord && authRecord.getString("role") === "admin")
+  );
+}
 
 function assertNonNegativeInt(value, fieldName) {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
@@ -236,7 +245,7 @@ function normalizeAndValidateItems(app, rawItems) {
 
 function validateAndPlanReceipt(app, body, authRecord, options) {
   const opts = options || {};
-  const isAdmin = Boolean(opts.isSuperuser || (authRecord && authRecord.getString("role") === "admin"));
+  const isAdmin = isAdminAuth(authRecord, opts);
   const allowedArchivedIds = opts.allowedArchivedMemberIds || null;
 
   const rawDate = typeof body.date === "string" ? body.date.trim() : "";
@@ -317,14 +326,11 @@ function validateAndPlanReceipt(app, body, authRecord, options) {
 }
 
 function assertCanModifyReceipt(receiptRecord, authRecord, options) {
-  const opts = options || {};
-  const isAdmin = Boolean(
-    opts.isSuperuser || (authRecord && authRecord.getString("role") === "admin")
-  );
-  if (receiptRecord.getString("fruit_status") === "reimbursed" && !isAdmin) {
-    throw new ForbiddenError(
-      "Dit bonnetje is al vergoed en kan alleen door een beheerder worden gewijzigd."
-    );
+  if (
+    receiptRecord.getString("fruit_status") === "reimbursed" &&
+    !isAdminAuth(authRecord, options)
+  ) {
+    throw new ForbiddenError(RECEIPT_LOCKED_MESSAGE);
   }
 }
 
@@ -380,6 +386,7 @@ function serializeItem(record) {
 }
 
 module.exports = {
+  isAdminAuth,
   assertNonNegativeInt,
   normalizeParticipants,
   applyPersonalExtras,

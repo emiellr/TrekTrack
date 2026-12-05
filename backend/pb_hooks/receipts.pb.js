@@ -83,6 +83,8 @@ routerAdd(
   "/api/trektrack/receipts/{id}",
   (e) => {
     const {
+      isAdminAuth,
+      assertCanModifyReceipt,
       validateAndPlanReceipt,
       serializeReceipt,
       serializeParticipant,
@@ -108,16 +110,10 @@ routerAdd(
         throw new NotFoundError("Bonnetje niet gevonden.");
       }
 
-      const isAdmin = Boolean(
-        e.hasSuperuserAuth() || (e.auth && e.auth.getString("role") === "admin")
-      );
+      const authOpts = { isSuperuser: e.hasSuperuserAuth() };
+      const isAdmin = isAdminAuth(e.auth, authOpts);
       const currentFruitStatus = existingReceipt.getString("fruit_status");
-
-      if (currentFruitStatus === "reimbursed" && !isAdmin) {
-        throw new ForbiddenError(
-          "Dit bonnetje is vergrendeld omdat de fruitvergoeding al is vergoed. Alleen een beheerder kan het wijzigen."
-        );
-      }
+      assertCanModifyReceipt(existingReceipt, e.auth, authOpts);
 
       const existingParticipants = txApp.findRecordsByFilter(
         "receipt_participants",
@@ -253,6 +249,7 @@ routerAdd(
   "DELETE",
   "/api/trektrack/receipts/{id}",
   (e) => {
+    const { assertCanModifyReceipt } = require(`${__hooks}/lib/receipt_split.js`);
     const receiptId = e.request.pathValue("id");
 
     e.app.runInTransaction((txApp) => {
@@ -266,14 +263,9 @@ routerAdd(
         throw new NotFoundError("Bonnetje niet gevonden.");
       }
 
-      const isAdmin = Boolean(
-        e.hasSuperuserAuth() || (e.auth && e.auth.getString("role") === "admin")
-      );
-      if (existingReceipt.getString("fruit_status") === "reimbursed" && !isAdmin) {
-        throw new ForbiddenError(
-          "Dit bonnetje is vergrendeld omdat de fruitvergoeding al is vergoed. Alleen een beheerder kan het verwijderen."
-        );
-      }
+      assertCanModifyReceipt(existingReceipt, e.auth, {
+        isSuperuser: e.hasSuperuserAuth(),
+      });
 
       txApp.delete(existingReceipt);
     });
@@ -373,13 +365,10 @@ routerAdd(
   "POST",
   "/api/trektrack/fruit-reimbursements/mark",
   (e) => {
-    const { serializeReceipt } = require(`${__hooks}/lib/receipt_split.js`);
+    const { isAdminAuth, serializeReceipt } = require(`${__hooks}/lib/receipt_split.js`);
     const { parseMonthKey } = require(`${__hooks}/lib/month_key.js`);
 
-    const isAdmin = Boolean(
-      e.hasSuperuserAuth() || (e.auth && e.auth.getString("role") === "admin")
-    );
-    if (!isAdmin) {
+    if (!isAdminAuth(e.auth, { isSuperuser: e.hasSuperuserAuth() })) {
       throw new ForbiddenError(
         "Alleen beheerders kunnen de fruitvergoeding-status wijzigen."
       );

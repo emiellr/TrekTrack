@@ -369,11 +369,7 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
     final existing = _receipts[existingIdx];
     final isAdmin = _currentMember!.isAdmin;
 
-    if (existing.fruitStatus == ReceiptFruitStatus.reimbursed && !isAdmin) {
-      throw const ReceiptException(
-        'Dit bonnetje is vergrendeld omdat de fruitvergoeding al is vergoed. Alleen een beheerder kan het wijzigen.',
-      );
-    }
+    _assertCanModifyReceipt(existing);
 
     final nextFruitStatus = input.fruitStatus ?? existing.fruitStatus;
     if (nextFruitStatus != existing.fruitStatus && !isAdmin) {
@@ -516,12 +512,7 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
       throw const ReceiptException('Bonnetje niet gevonden.');
     }
     final existing = _receipts[existingIdx];
-    if (existing.fruitStatus == ReceiptFruitStatus.reimbursed &&
-        !_currentMember!.isAdmin) {
-      throw const ReceiptException(
-        'Dit bonnetje is vergrendeld omdat de fruitvergoeding al is vergoed. Alleen een beheerder kan het verwijderen.',
-      );
-    }
+    _assertCanModifyReceipt(existing);
 
     _applyBalanceDelta(existing, sign: -1);
     _receipts.removeAt(existingIdx);
@@ -545,12 +536,7 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
       throw const ReceiptException('Bonnetje niet gevonden.');
     }
     final existing = _receipts[idx];
-    if (existing.fruitStatus == ReceiptFruitStatus.reimbursed &&
-        !_currentMember!.isAdmin) {
-      throw const ReceiptException(
-        'Dit bonnetje is al vergoed en kan alleen door een beheerder worden gewijzigd.',
-      );
-    }
+    _assertCanModifyReceipt(existing);
     _photosByReceiptId[receiptId] = photo;
     final updated = existing.copyWith(
       photo: photo.filename,
@@ -575,12 +561,7 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
       throw const ReceiptException('Bonnetje niet gevonden.');
     }
     final existing = _receipts[idx];
-    if (existing.fruitStatus == ReceiptFruitStatus.reimbursed &&
-        !_currentMember!.isAdmin) {
-      throw const ReceiptException(
-        'Dit bonnetje is al vergoed en kan alleen door een beheerder worden gewijzigd.',
-      );
-    }
+    _assertCanModifyReceipt(existing);
     _photosByReceiptId.remove(receiptId);
     final updated = existing.copyWith(
       photo: '',
@@ -592,6 +573,12 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
       _balanceChangesController.add(null);
     }
     return updated;
+  }
+
+  void _assertCanModifyReceipt(Receipt existing) {
+    if (!existing.canModify(_currentMember)) {
+      throw const ReceiptException(receiptLockedMessage);
+    }
   }
 
   void _applyBalanceDelta(Receipt receipt, {required int sign}) {

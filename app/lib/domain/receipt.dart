@@ -1,5 +1,11 @@
 import 'dart:typed_data';
 
+import 'member.dart';
+
+const String receiptLockedMessage =
+    'Dit bonnetje is vergrendeld omdat de fruitvergoeding al is vergoed. '
+    'Alleen een beheerder kan dit bonnetje wijzigen.';
+
 enum ReceiptFruitStatus {
   open,
   reimbursed;
@@ -159,6 +165,16 @@ class Receipt {
   final List<ReceiptItem> items;
 
   bool get hasPhoto => photo.isNotEmpty || photoUrl.isNotEmpty;
+
+  bool get isReimbursed => fruitStatus == ReceiptFruitStatus.reimbursed;
+
+  /// Whether this receipt is locked for [member] due to reimbursement.
+  ///
+  /// Reimbursed receipts can only be modified or deleted by an Admin.
+  bool isLockedFor(Member? member) => isReimbursed && !(member?.isAdmin ?? false);
+
+  /// Whether [member] is allowed to edit, delete, or change photos on this receipt.
+  bool canModify(Member? member) => !isLockedFor(member);
 
   Receipt copyWith({
     String? id,

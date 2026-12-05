@@ -523,8 +523,7 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
             if (editingReceipt == null) {
               return const Center(child: Text('Bonnetje niet gevonden.'));
             }
-            if (editingReceipt.fruitStatus == ReceiptFruitStatus.reimbursed &&
-                !isAdmin) {
+            if (editingReceipt.isLockedFor(auth.member)) {
               return Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
@@ -534,8 +533,7 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Text(
-                        'Dit bonnetje is vergrendeld omdat de fruitvergoeding al is vergoed. '
-                        'Alleen een beheerder kan dit bonnetje bewerken.',
+                        receiptLockedMessage,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.onSecondaryContainer,
                         ),
