@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/member.dart';
 import '../../domain/receipt.dart';
+import '../../theme/app_theme.dart';
 
 /// Mutable controller-backed draft for a single Receipt Item row in the form.
 class ReceiptItemDraft {
@@ -57,27 +58,46 @@ class ReceiptItemsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.editorialPalette;
     final title = drafts.isEmpty
         ? 'Artikelen (optioneel)'
         : 'Artikelen (${drafts.length})';
 
-    return Card.outlined(
+    return Card(
+      elevation: 0,
+      color: palette.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        side: BorderSide(color: palette.border, width: 1),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ListTile(
             key: const Key('receipt-items-toggle'),
-            leading: const Icon(Icons.receipt_long_outlined),
-            title: Text(title),
-            subtitle: const Text('Optionele uitsplitsing per product'),
+            leading: Icon(Icons.receipt_long_outlined, color: palette.ink),
+            title: Text(
+              title,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: palette.ink,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            subtitle: Text(
+              'Optionele uitsplitsing per product',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: palette.inkMuted,
+              ),
+            ),
             trailing: Icon(
               expanded ? Icons.expand_less : Icons.expand_more,
+              color: palette.inkMuted,
             ),
             onTap: onToggleExpanded,
           ),
           if (expanded)
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -85,6 +105,7 @@ class ReceiptItemsSection extends StatelessWidget {
                     if (i > 0) const SizedBox(height: 12),
                     _ReceiptItemCard(
                       theme: theme,
+                      palette: palette,
                       index: i,
                       draft: drafts[i],
                       enabled: enabled,
@@ -114,6 +135,7 @@ class ReceiptItemsSection extends StatelessWidget {
 class _ReceiptItemCard extends StatelessWidget {
   const _ReceiptItemCard({
     required this.theme,
+    required this.palette,
     required this.index,
     required this.draft,
     required this.enabled,
@@ -124,6 +146,7 @@ class _ReceiptItemCard extends StatelessWidget {
   });
 
   final ThemeData theme;
+  final EditorialPalette palette;
   final int index;
   final ReceiptItemDraft draft;
   final bool enabled;
@@ -137,9 +160,9 @@ class _ReceiptItemCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
+        color: palette.surfaceSubtle,
+        borderRadius: BorderRadius.circular(AppTheme.inputRadius),
+        border: Border.all(color: palette.border, width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -155,7 +178,6 @@ class _ReceiptItemCard extends StatelessWidget {
                     labelText: 'Product',
                     hintText: 'Bijv. Volkoren brood',
                     isDense: true,
-                    border: OutlineInputBorder(),
                   ),
                 ),
               ),
@@ -164,7 +186,7 @@ class _ReceiptItemCard extends StatelessWidget {
                 key: Key('remove-receipt-item-$index'),
                 tooltip: 'Artikel verwijderen',
                 onPressed: enabled ? onRemove : null,
-                icon: const Icon(Icons.delete_outline),
+                icon: Icon(Icons.delete_outline, color: palette.inkMuted),
               ),
             ],
           ),
@@ -177,6 +199,9 @@ class _ReceiptItemCard extends StatelessWidget {
                   key: Key('receipt-item-amount-$index'),
                   controller: draft.amountController,
                   enabled: enabled,
+                  style: AppTypography.tabularCurrency(
+                    theme.textTheme.bodyMedium,
+                  ),
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [
@@ -187,7 +212,6 @@ class _ReceiptItemCard extends StatelessWidget {
                     hintText: '0,00',
                     prefixText: '€ ',
                     isDense: true,
-                    border: OutlineInputBorder(),
                   ),
                 ),
               ),
@@ -198,6 +222,9 @@ class _ReceiptItemCard extends StatelessWidget {
                   key: Key('receipt-item-quantity-$index'),
                   controller: draft.quantityController,
                   enabled: enabled,
+                  style: AppTypography.tabularCurrency(
+                    theme.textTheme.bodyMedium,
+                  ),
                   keyboardType: TextInputType.number,
                   inputFormatters: [
                     FilteringTextInputFormatter.digitsOnly,
@@ -205,7 +232,6 @@ class _ReceiptItemCard extends StatelessWidget {
                   decoration: const InputDecoration(
                     labelText: 'Aantal',
                     isDense: true,
-                    border: OutlineInputBorder(),
                   ),
                 ),
               ),
@@ -222,7 +248,6 @@ class _ReceiptItemCard extends StatelessWidget {
                   decoration: const InputDecoration(
                     labelText: 'Categorie',
                     isDense: true,
-                    border: OutlineInputBorder(),
                   ),
                   items: [
                     for (final cat in ReceiptItemCategory.values)
@@ -249,7 +274,6 @@ class _ReceiptItemCard extends StatelessWidget {
                   decoration: const InputDecoration(
                     labelText: 'Voor (optioneel)',
                     isDense: true,
-                    border: OutlineInputBorder(),
                   ),
                   items: [
                     const DropdownMenuItem<String?>(

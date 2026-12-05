@@ -5,6 +5,7 @@ import '../../domain/currency.dart';
 import '../../domain/member.dart';
 import '../../domain/receipt.dart';
 import '../../domain/receipt_form_validator.dart';
+import '../../theme/app_theme.dart';
 
 /// Live Shared Pool + per-participant Personal Extra inputs and share preview.
 class ReceiptSplitPreviewCard extends StatelessWidget {
@@ -30,48 +31,69 @@ class ReceiptSplitPreviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.editorialPalette;
 
-    return Card.outlined(
+    return Card(
+      elevation: 0,
+      color: palette.softCream,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        side: BorderSide(color: palette.borderWarm, width: 1),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
               "Verdeling & persoonlijke extra's",
-              style: theme.textTheme.titleSmall,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: palette.ink,
+                fontWeight: FontWeight.w700,
+              ),
             ),
             if (preview != null && amounts != null && amounts!.fruitCents > 0) ...[
               const SizedBox(height: 4),
               Text(
                 'Totaal ${formatEuro(amounts!.totalCents)} − fruit ${formatEuro(amounts!.fruitCents)} = lunch ${formatEuro(amounts!.lunchCents)}',
                 key: const Key('split-preview-lunch-breakdown'),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                style: AppTypography.tabularCurrency(
+                  theme.textTheme.bodySmall?.copyWith(
+                    color: palette.inkMuted,
+                  ),
                 ),
               ),
             ],
-            const SizedBox(height: 6),
+            const SizedBox(height: 10),
             if (preview != null)
               Container(
                 key: const Key('shared-pool-summary'),
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(8),
+                  color: palette.surface,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: palette.borderWarm, width: 1),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Gedeelde pot (${selectedMembers.length} deelnemers)',
-                      style: theme.textTheme.bodyMedium,
+                    Expanded(
+                      child: Text(
+                        'Gedeelde pot (${selectedMembers.length} deelnemers)',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: palette.ink,
+                        ),
+                      ),
                     ),
+                    const SizedBox(width: 8),
                     Text(
                       formatEuro(preview!.sharedPoolCents),
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
+                      style: AppTypography.tabularCurrency(
+                        theme.textTheme.titleSmall?.copyWith(
+                          color: palette.ink,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
@@ -81,21 +103,23 @@ class ReceiptSplitPreviewCard extends StatelessWidget {
               Container(
                 key: const Key('shared-pool-summary'),
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.errorContainer,
-                  borderRadius: BorderRadius.circular(8),
+                  color: palette.negative.surface,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: palette.negative.mid, width: 1),
                 ),
                 child: Text(
                   previewWarning!,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onErrorContainer,
+                    color: palette.negative.ink,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
             const SizedBox(height: 12),
             for (var i = 0; i < selectedMembers.length; i++) ...[
-              if (i > 0) const Divider(height: 16),
+              if (i > 0) Divider(height: 18, color: palette.borderWarm),
               _ParticipantSplitRow(
                 member: selectedMembers[i],
                 share: preview?.shareFor(selectedMembers[i].id),
@@ -129,6 +153,7 @@ class _ParticipantSplitRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.editorialPalette;
     final subtitle = share == null
         ? '—'
         : share!.personalExtraCents > 0
@@ -145,13 +170,16 @@ class _ParticipantSplitRow extends StatelessWidget {
               Text(
                 member.name,
                 style: theme.textTheme.bodyMedium?.copyWith(
+                  color: palette.ink,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               Text(
                 subtitle,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                style: AppTypography.tabularCurrency(
+                  theme.textTheme.bodySmall?.copyWith(
+                    color: palette.inkMuted,
+                  ),
                 ),
               ),
             ],
@@ -165,6 +193,7 @@ class _ParticipantSplitRow extends StatelessWidget {
             controller: controller,
             enabled: enabled,
             onChanged: (_) => onChanged(),
+            style: AppTypography.tabularCurrency(theme.textTheme.bodyMedium),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [
               FilteringTextInputFormatter.allow(RegExp(r'[0-9.,€ ]')),
@@ -174,20 +203,22 @@ class _ParticipantSplitRow extends StatelessWidget {
               hintText: '0,00',
               prefixText: '€ ',
               isDense: true,
-              border: OutlineInputBorder(),
             ),
           ),
         ),
         const SizedBox(width: 12),
         SizedBox(
           key: Key('participant-share-${member.id}'),
-          width: 76,
+          width: 78,
           child: Align(
             alignment: Alignment.centerRight,
             child: Text(
               share == null ? '—' : formatEuro(share!.totalShareCents),
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
+              style: AppTypography.tabularCurrency(
+                theme.textTheme.titleSmall?.copyWith(
+                  color: palette.ink,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),
