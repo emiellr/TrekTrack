@@ -47,19 +47,10 @@ class TrekTrackWordmark extends StatelessWidget {
       label: semanticLabel,
       child: TextButton(
         onPressed: onTap,
-        style: ButtonStyle(
-          elevation: const WidgetStatePropertyAll<double>(0),
-          shadowColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
-          surfaceTintColor:
-              const WidgetStatePropertyAll<Color>(Colors.transparent),
-          splashFactory: NoSplash.splashFactory,
-          overlayColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
-          padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
-            EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          ),
-          minimumSize: const WidgetStatePropertyAll<Size>(Size(0, 36)),
+        style: AppButtonStyles.flatPill(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          minimumSize: const Size(0, 36),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          shape: const WidgetStatePropertyAll<OutlinedBorder>(StadiumBorder()),
           backgroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.hovered) ||
                 states.contains(WidgetState.pressed)) {

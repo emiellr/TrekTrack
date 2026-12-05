@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:trektrack/app.dart';
 import 'package:trektrack/domain/member.dart';
+import 'package:trektrack/domain/receipt.dart';
 import 'package:trektrack/state/providers.dart';
 import 'package:trektrack/theme/app_theme.dart';
 
@@ -374,6 +375,20 @@ void main() {
           outlinedStyle.foregroundColor?.resolve({WidgetState.hovered}),
           expectedPrimaryFg,
         );
+        final focusedSide = outlinedStyle.side?.resolve({WidgetState.focused});
+        final focusedBg =
+            outlinedStyle.backgroundColor?.resolve({WidgetState.focused});
+        final focusedFg =
+            outlinedStyle.foregroundColor?.resolve({WidgetState.focused});
+        expect(focusedSide?.color, theme.editorialPalette.focusRing);
+        expect(focusedSide?.width, greaterThan(restingSide!.width));
+        expect(focusedBg, isNotNull);
+        expect(focusedBg, isNot(Colors.transparent));
+        expect(focusedFg, isNotNull);
+        expect(
+          contrastRatio(focusedFg!, focusedBg!),
+          greaterThanOrEqualTo(4.5),
+        );
 
         // 4. Pill-hover TextButton
         final textStyle = theme.textButtonTheme.style!;
@@ -384,6 +399,147 @@ void main() {
         );
         final textFocusedSide = textStyle.side?.resolve({WidgetState.focused});
         expect(textFocusedSide?.width, 2);
+      }
+      tester.platformDispatcher.clearPlatformBrightnessTestValue();
+    },
+  );
+
+  testWidgets(
+    'interactive cards on Dashboard, History, and Fruit show crisp 2px focusRing border when focused in light and dark modes',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      void focusDescendantOf(Finder finder) {
+        final textElement = tester.element(
+          find.descendant(of: finder, matching: find.byType(Text)).first,
+        );
+        final focusNode = Focus.of(textElement);
+        expect(focusNode.canRequestFocus, isTrue);
+        focusNode.requestFocus();
+      }
+
+      for (final brightness in [Brightness.light, Brightness.dark]) {
+        tester.platformDispatcher.platformBrightnessTestValue = brightness;
+        final expectedPalette = brightness == Brightness.dark
+            ? EditorialPalette.dark
+            : EditorialPalette.light;
+        final prefs = await createPrefs();
+        final now = DateTime(2026, 12, 5);
+        final repo = InMemoryTrekTrackRepository(
+          members: [anna, bram],
+          initialSession: anna,
+          initialReceipts: [
+            Receipt(
+              id: 'r_focus',
+              date: now,
+              payerId: anna.id,
+              totalCents: 1500,
+              fruitCents: 500,
+              fruitStatus: ReceiptFruitStatus.open,
+              note: 'Lunch en fruit',
+              source: ReceiptSource.manual,
+              createdBy: anna.id,
+              updatedBy: anna.id,
+              participants: [
+                ReceiptParticipant(
+                  id: 'r_focus_p0',
+                  receiptId: 'r_focus',
+                  memberId: anna.id,
+                  personalExtraCents: 0,
+                  shareCents: 500,
+                ),
+                ReceiptParticipant(
+                  id: 'r_focus_p1',
+                  receiptId: 'r_focus',
+                  memberId: bram.id,
+                  personalExtraCents: 0,
+                  shareCents: 500,
+                ),
+              ],
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            key: UniqueKey(),
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              trekTrackRepositoryProvider.overrideWithValue(repo),
+              nowProvider.overrideWithValue(() => now),
+            ],
+            child: const TrekTrackApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Dashboard member tile card
+        final memberTileFinder = find.byKey(const Key('member-tile-m1'));
+        expect(memberTileFinder, findsOneWidget);
+        focusDescendantOf(memberTileFinder);
+        await tester.pumpAndSettle();
+        final focusedMemberCard = tester.widget<Card>(memberTileFinder);
+        final memberShape = focusedMemberCard.shape as RoundedRectangleBorder?;
+        expect(
+          memberShape?.side.color,
+          expectedPalette.focusRing,
+          reason: 'Dashboard member card focus ring color ($brightness)',
+        );
+        expect(
+          memberShape?.side.width,
+          2,
+          reason: 'Dashboard member card focus ring width ($brightness)',
+        );
+
+        // 2. History receipt card
+        await tester.tap(find.text('Geschiedenis'));
+        await tester.pumpAndSettle();
+        final receiptTileFinder = find.byKey(const Key('receipt-tile-r_focus'));
+        expect(receiptTileFinder, findsOneWidget);
+        focusDescendantOf(receiptTileFinder);
+        await tester.pumpAndSettle();
+        final focusedReceiptCard = tester.widget<Card>(receiptTileFinder);
+        final receiptShape =
+            focusedReceiptCard.shape as RoundedRectangleBorder?;
+        expect(
+          receiptShape?.side.color,
+          expectedPalette.focusRing,
+          reason: 'History receipt card focus ring color ($brightness)',
+        );
+        expect(
+          receiptShape?.side.width,
+          2,
+          reason: 'History receipt card focus ring width ($brightness)',
+        );
+
+        // 3. Fruit member card
+        await tester.tap(find.text('Fruit'));
+        await tester.pumpAndSettle();
+        final fruitHeaderFinder = find.byKey(const Key('fruit-member-card-m1'));
+        expect(fruitHeaderFinder, findsOneWidget);
+        focusDescendantOf(fruitHeaderFinder);
+        await tester.pumpAndSettle();
+        final focusedFruitCard = tester.widget<Card>(
+          find
+              .ancestor(
+                of: fruitHeaderFinder,
+                matching: find.byType(Card),
+              )
+              .first,
+        );
+        final fruitShape = focusedFruitCard.shape as RoundedRectangleBorder?;
+        expect(
+          fruitShape?.side.color,
+          expectedPalette.focusRing,
+          reason: 'Fruit member card focus ring color ($brightness)',
+        );
+        expect(
+          fruitShape?.side.width,
+          2,
+          reason: 'Fruit member card focus ring width ($brightness)',
+        );
       }
       tester.platformDispatcher.clearPlatformBrightnessTestValue();
     },

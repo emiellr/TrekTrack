@@ -10,7 +10,9 @@ import '../../domain/month_key.dart';
 import '../../domain/receipt.dart';
 import '../../state/providers.dart';
 import '../../theme/app_theme.dart';
+import '../widgets/editorial_badge_pill.dart';
 import '../widgets/editorial_illustrations.dart';
+import '../widgets/editorial_interactive_card.dart';
 
 class FruitScreen extends ConsumerStatefulWidget {
   const FruitScreen({super.key});
@@ -574,7 +576,7 @@ class _SummaryMetric extends StatelessWidget {
   }
 }
 
-class _MemberFruitCard extends StatelessWidget {
+class _MemberFruitCard extends StatefulWidget {
   const _MemberFruitCard({
     required this.summary,
     required this.receipts,
@@ -604,9 +606,22 @@ class _MemberFruitCard extends StatelessWidget {
   final void Function(Receipt receipt) onOpenReceipt;
 
   @override
+  State<_MemberFruitCard> createState() => _MemberFruitCardState();
+}
+
+class _MemberFruitCardState extends State<_MemberFruitCard> {
+  bool _headerFocused = false;
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = context.editorialPalette;
+    final summary = widget.summary;
+    final receipts = widget.receipts;
+    final isExpanded = widget.isExpanded;
+    final isAdmin = widget.isAdmin;
+    final isMutating = widget.isMutating;
+    final dateFormat = widget.dateFormat;
     final displayName = summary.memberDisplayName;
     final hasOpen = summary.openCents > 0;
     final medallionTone = hasOpen ? palette.amber : palette.positive;
@@ -614,15 +629,19 @@ class _MemberFruitCard extends StatelessWidget {
         ? '1 bonnetje'
         : '${summary.receiptCount} bonnetjes';
 
-    return Card(
-      elevation: 0,
-      clipBehavior: Clip.antiAlias,
+    return EditorialInteractiveCard(
+      isFocused: _headerFocused,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           InkWell(
             key: Key('fruit-member-card-${summary.memberId}'),
-            onTap: onToggleExpand,
+            onTap: widget.onToggleExpand,
+            onFocusChange: (focused) {
+              if (_headerFocused != focused) {
+                setState(() => _headerFocused = focused);
+              }
+            },
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               child: Row(
@@ -735,7 +754,9 @@ class _MemberFruitCard extends StatelessWidget {
                             onPressed: isMutating
                                 ? null
                                 : () =>
-                                    onBulkMark(ReceiptFruitStatus.reimbursed),
+                                    widget.onBulkMark(
+                                      ReceiptFruitStatus.reimbursed,
+                                    ),
                             icon: const Icon(Icons.done_all, size: 18),
                             label: const Text('Alles als uitbetaald markeren'),
                           ),
@@ -744,7 +765,8 @@ class _MemberFruitCard extends StatelessWidget {
                             key: Key('fruit-bulk-reopen-${summary.memberId}'),
                             onPressed: isMutating
                                 ? null
-                                : () => onBulkMark(ReceiptFruitStatus.open),
+                                : () =>
+                                    widget.onBulkMark(ReceiptFruitStatus.open),
                             icon: const Icon(Icons.undo, size: 18),
                             label: const Text('Alles terugzetten naar open'),
                           ),
@@ -768,10 +790,11 @@ class _MemberFruitCard extends StatelessWidget {
                         isAdmin: isAdmin,
                         isMutating: isMutating,
                         onToggleStatus: () =>
-                            onToggleReceiptStatus(receipts[i]),
-                        onViewPhoto: () => onViewPhoto(receipts[i]),
-                        onDownloadPhoto: () => onDownloadPhoto(receipts[i]),
-                        onOpenDetail: () => onOpenReceipt(receipts[i]),
+                            widget.onToggleReceiptStatus(receipts[i]),
+                        onViewPhoto: () => widget.onViewPhoto(receipts[i]),
+                        onDownloadPhoto: () =>
+                            widget.onDownloadPhoto(receipts[i]),
+                        onOpenDetail: () => widget.onOpenReceipt(receipts[i]),
                       ),
                     ],
                 ],
@@ -835,23 +858,9 @@ class _FruitReceiptRow extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: statusTone.surface,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: statusTone.mid, width: 1),
-                        ),
-                        child: Text(
-                          isReimbursed ? 'Uitbetaald' : 'Open',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: statusTone.ink,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                      EditorialBadgePill.tone(
+                        statusTone,
+                        label: isReimbursed ? 'Uitbetaald' : 'Open',
                       ),
                     ],
                   ),

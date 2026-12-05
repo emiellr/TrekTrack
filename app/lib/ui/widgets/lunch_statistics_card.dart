@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/currency.dart';
 import '../../domain/lunch_statistics.dart';
 import '../../theme/app_theme.dart';
+import 'editorial_badge_pill.dart';
 
 class LunchStatisticsCard extends StatelessWidget {
   const LunchStatisticsCard({
@@ -57,22 +58,14 @@ class LunchStatisticsCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: palette.surface,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: palette.borderWarm, width: 1),
-                  ),
-                  child: Text(
-                    runLabel,
-                    key: const Key('lunch-stats-run-count'),
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: palette.inkMuted,
-                    ),
+                EditorialBadgePill(
+                  textKey: const Key('lunch-stats-run-count'),
+                  label: runLabel,
+                  backgroundColor: palette.surface,
+                  borderColor: palette.borderWarm,
+                  foregroundColor: palette.inkMuted,
+                  textStyle: theme.textTheme.labelMedium?.copyWith(
+                    color: palette.inkMuted,
                   ),
                 ),
               ],
@@ -116,38 +109,40 @@ class LunchStatisticsCard extends StatelessWidget {
                 runSpacing: 6,
                 children: [
                   for (final stat in activeMembers)
-                    Container(
-                      key: Key('lunch-stats-member-${stat.memberId}'),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: stat.timesPaid > 0
-                            ? palette.sky.surface
-                            : palette.surface,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: stat.timesPaid > 0
-                              ? palette.sky.mid
-                              : palette.border,
-                          width: 1,
+                    if (stat.timesPaid > 0)
+                      EditorialBadgePill.tone(
+                        palette.sky,
+                        containerKey: Key('lunch-stats-member-${stat.memberId}'),
+                        label: '${stat.memberName} · ${stat.timesPaid}×',
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
                         ),
-                      ),
-                      child: Text(
-                        '${stat.memberName} · ${stat.timesPaid}×',
-                        style: AppTypography.tabularCurrency(
+                        textStyle: AppTypography.tabularCurrency(
                           theme.textTheme.labelMedium?.copyWith(
-                            color: stat.timesPaid > 0
-                                ? palette.sky.ink
-                                : palette.inkMuted,
-                            fontWeight: stat.timesPaid > 0
-                                ? FontWeight.w700
-                                : FontWeight.w500,
+                            color: palette.sky.ink,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      )
+                    else
+                      EditorialBadgePill(
+                        containerKey: Key('lunch-stats-member-${stat.memberId}'),
+                        label: '${stat.memberName} · ${stat.timesPaid}×',
+                        backgroundColor: palette.surface,
+                        borderColor: palette.border,
+                        foregroundColor: palette.inkMuted,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
+                        ),
+                        textStyle: AppTypography.tabularCurrency(
+                          theme.textTheme.labelMedium?.copyWith(
+                            color: palette.inkMuted,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ),
-                    ),
                 ],
               ),
             ],

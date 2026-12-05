@@ -7,6 +7,7 @@ import 'package:trektrack/domain/member.dart';
 import 'package:trektrack/state/providers.dart';
 import 'package:trektrack/theme/app_theme.dart';
 import 'package:trektrack/ui/widgets/editorial_illustrations.dart';
+import 'package:trektrack/ui/widgets/trektrack_wordmark.dart';
 
 import 'fakes/in_memory_trektrack_repository.dart';
 
@@ -175,7 +176,11 @@ void main() {
           await tester.pumpAndSettle();
 
           // Bold lowercase wordmark & generic Dutch prompt
+          expect(find.byType(TrekTrackWordmark), findsOneWidget);
           expect(find.text('trektrack'), findsOneWidget);
+          final wordmarkText = tester.widget<Text>(find.text('trektrack'));
+          expect(wordmarkText.style?.fontFamily, AppTypography.fontFamily);
+          expect(wordmarkText.style?.fontWeight, FontWeight.w700);
           expect(find.text('TrekTrack'), findsNothing);
           expect(find.text('Log in met je account'), findsOneWidget);
           expect(find.byKey(const Key('login-email')), findsOneWidget);

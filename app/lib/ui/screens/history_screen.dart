@@ -11,7 +11,9 @@ import '../../domain/settlement.dart';
 import '../../state/providers.dart';
 import '../../theme/app_theme.dart';
 import '../shell/editorial_layout.dart';
+import '../widgets/editorial_badge_pill.dart';
 import '../widgets/editorial_illustrations.dart';
+import '../widgets/editorial_interactive_card.dart';
 import '../widgets/settlements_list_section.dart';
 
 class HistoryScreen extends ConsumerStatefulWidget {
@@ -355,8 +357,8 @@ class _ReceiptHistoryCard extends StatelessWidget {
       if (receipt.note.isNotEmpty) receipt.note,
     ];
 
-    return Card(
-      key: Key('receipt-tile-${receipt.id}'),
+    return EditorialInteractiveCard(
+      cardKey: Key('receipt-tile-${receipt.id}'),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         onTap: onTap,
@@ -398,26 +400,9 @@ class _ReceiptHistoryCard extends StatelessWidget {
                         ),
                         if (isReimbursed) ...[
                           const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: palette.positive.surface,
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
-                                color: palette.positive.mid,
-                                width: 1,
-                              ),
-                            ),
-                            child: Text(
-                              'Vergoed',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: palette.positive.ink,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
+                          EditorialBadgePill.tone(
+                            palette.positive,
+                            label: 'Vergoed',
                           ),
                         ],
                       ],
