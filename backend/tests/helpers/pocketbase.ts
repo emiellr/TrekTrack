@@ -34,8 +34,16 @@ function getFreePort(): Promise<number> {
   });
 }
 
+export interface StartTestPocketBaseOptions {
+  dataDir?: string;
+  migrationsDir?: string;
+  hooksDir?: string;
+  keepDataDir?: boolean;
+}
+
 export interface TestPocketBase {
   baseUrl: string;
+  dataDir: string;
   superuserEmail: string;
   superuserPassword: string;
   superuserToken: () => Promise<string>;
@@ -58,11 +66,14 @@ export interface TestPocketBase {
   stop: () => Promise<void>;
 }
 
-export async function startTestPocketBase(): Promise<TestPocketBase> {
+export async function startTestPocketBase(
+  options: StartTestPocketBaseOptions = {}
+): Promise<TestPocketBase> {
   const bin = resolvePocketBaseBin();
-  const dataDir = mkdtempSync(path.join(tmpdir(), "trektrack-pb-"));
-  const migrationsDir = path.join(BACKEND_ROOT, "pb_migrations");
-  const hooksDir = path.join(BACKEND_ROOT, "pb_hooks");
+  const dataDir = options.dataDir ?? mkdtempSync(path.join(tmpdir(), "trektrack-pb-"));
+  const migrationsDir = options.migrationsDir ?? path.join(BACKEND_ROOT, "pb_migrations");
+  const hooksDir = options.hooksDir ?? path.join(BACKEND_ROOT, "pb_hooks");
+  const keepDataDir = options.keepDataDir ?? false;
   const port = await getFreePort();
   const baseUrl = `http://127.0.0.1:${port}`;
 
@@ -81,7 +92,9 @@ export async function startTestPocketBase(): Promise<TestPocketBase> {
   ];
   const upsert = spawnSync(bin, upsertArgs, { encoding: "utf-8" });
   if (upsert.status !== 0) {
-    rmSync(dataDir, { recursive: true, force: true });
+    if (!keepDataDir) {
+      rmSync(dataDir, { recursive: true, force: true });
+    }
     throw new Error(
       `pocketbase superuser upsert failed (exit ${upsert.status}):\n${upsert.stdout}\n${upsert.stderr}`
     );
@@ -111,7 +124,9 @@ export async function startTestPocketBase(): Promise<TestPocketBase> {
   let healthy = false;
   while (Date.now() < deadline) {
     if (child.exitCode !== null) {
-      rmSync(dataDir, { recursive: true, force: true });
+      if (!keepDataDir) {
+        rmSync(dataDir, { recursive: true, force: true });
+      }
       throw new Error(`pocketbase exited early (${child.exitCode}):\n${output}`);
     }
     try {
@@ -128,7 +143,9 @@ export async function startTestPocketBase(): Promise<TestPocketBase> {
 
   if (!healthy) {
     child.kill("SIGKILL");
-    rmSync(dataDir, { recursive: true, force: true });
+    if (!keepDataDir) {
+      rmSync(dataDir, { recursive: true, force: true });
+    }
     throw new Error(`pocketbase did not become healthy in time:\n${output}`);
   }
 
@@ -223,11 +240,14 @@ export async function startTestPocketBase(): Promise<TestPocketBase> {
         });
       });
     }
-    rmSync(dataDir, { recursive: true, force: true });
+    if (!keepDataDir) {
+      rmSync(dataDir, { recursive: true, force: true });
+    }
   };
 
   return {
     baseUrl,
+    dataDir,
     superuserEmail,
     superuserPassword,
     superuserToken,

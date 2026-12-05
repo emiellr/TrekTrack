@@ -32,7 +32,7 @@ routerAdd(
       const receiptRecord = new Record(receiptsCollection, {
         date: plan.date,
         payer: plan.payer,
-        lunch_cents: plan.lunch_cents,
+        total_cents: plan.total_cents,
         fruit_cents: plan.fruit_cents,
         fruit_status: plan.fruit_status,
         note: plan.note,
@@ -135,10 +135,10 @@ routerAdd(
       const mergedBody = {
         date: body.date !== undefined ? body.date : existingReceipt.getString("date"),
         payer: body.payer !== undefined ? body.payer : existingReceipt.getString("payer"),
-        lunch_cents:
-          body.lunch_cents !== undefined
-            ? body.lunch_cents
-            : existingReceipt.getInt("lunch_cents"),
+        total_cents:
+          body.total_cents !== undefined
+            ? body.total_cents
+            : existingReceipt.getInt("total_cents"),
         fruit_cents:
           body.fruit_cents !== undefined
             ? body.fruit_cents
@@ -161,6 +161,9 @@ routerAdd(
         personal_extras: body.personal_extras,
         items: replaceItems ? body.items : [],
       };
+      if (Object.prototype.hasOwnProperty.call(body, "lunch_cents")) {
+        mergedBody.lunch_cents = body.lunch_cents;
+      }
 
       const plan = validateAndPlanReceipt(txApp, mergedBody, e.auth, {
         isSuperuser: e.hasSuperuserAuth(),
@@ -176,7 +179,7 @@ routerAdd(
 
       existingReceipt.set("date", plan.date);
       existingReceipt.set("payer", plan.payer);
-      existingReceipt.set("lunch_cents", plan.lunch_cents);
+      existingReceipt.set("total_cents", plan.total_cents);
       existingReceipt.set("fruit_cents", plan.fruit_cents);
       existingReceipt.set("fruit_status", plan.fruit_status);
       existingReceipt.set("note", plan.note);

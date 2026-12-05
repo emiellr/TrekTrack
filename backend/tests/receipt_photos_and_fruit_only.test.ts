@@ -48,7 +48,7 @@ describe("Receipt photos and fruit-only receipts", () => {
       body: {
         date: "2026-12-03",
         payer: anna.id,
-        lunch_cents: 800,
+        total_cents: 1250,
         fruit_cents: 450,
         participants: [anna.id, bram.id],
       },
@@ -96,7 +96,7 @@ describe("Receipt photos and fruit-only receipts", () => {
       body: {
         date: "2026-12-03",
         payer: bram.id,
-        lunch_cents: 600,
+        total_cents: 900,
         fruit_cents: 300,
         participants: [anna.id, bram.id],
       },
@@ -181,7 +181,7 @@ describe("Receipt photos and fruit-only receipts", () => {
       body: {
         date: "2026-12-03",
         payer: anna.id,
-        lunch_cents: 0,
+        total_cents: 500,
         fruit_cents: 500,
         fruit_status: "reimbursed",
         participants: [],
@@ -244,22 +244,23 @@ describe("Receipt photos and fruit-only receipts", () => {
       });
       const token = (await freshPb.authMember("f1@mett.nl", "Password123!")).token;
 
-      // Record a fruit-only receipt (€0,00 lunch, €8,50 fruit, 0 participants)
+      // Record a fruit-only receipt (€8,50 total == €8,50 fruit -> €0,00 derived lunch, 0 participants)
       const createRes = await freshPb.api("/api/trektrack/receipts", {
         method: "POST",
         token,
         body: {
           date: "2026-12-03",
           payer: m1.id,
-          lunch_cents: 0,
+          total_cents: 850,
           fruit_cents: 850,
           note: "Appels en bananen",
           participants: [],
         },
       });
       expect(createRes.status).toBe(201);
-      expect(createRes.data.receipt.lunch_cents).toBe(0);
+      expect(createRes.data.receipt.total_cents).toBe(850);
       expect(createRes.data.receipt.fruit_cents).toBe(850);
+      expect(createRes.data.receipt.lunch_cents).toBeUndefined();
       expect(createRes.data.receipt.fruit_status).toBe("open");
       expect(createRes.data.participants).toEqual([]);
 
@@ -270,12 +271,14 @@ describe("Receipt photos and fruit-only receipts", () => {
         body: {
           date: "2026-12-04",
           payer: m2.id,
-          lunch_cents: 0,
+          total_cents: 425,
           fruit_cents: 425,
           note: "Mandarijnen",
         },
       });
       expect(omittedRes.status).toBe(201);
+      expect(omittedRes.data.receipt.total_cents).toBe(425);
+      expect(omittedRes.data.receipt.fruit_cents).toBe(425);
       expect(omittedRes.data.participants).toEqual([]);
 
       // Zero receipt_participants rows persisted
@@ -295,19 +298,30 @@ describe("Receipt photos and fruit-only receipts", () => {
         ["Fenna", 0],
         ["Gijs", 0],
       ]);
+
+      // Lunch statistics also remain at zero
+      const totalsRes = await freshPb.api("/api/collections/lunch_totals/records/overall", {
+        token,
+      });
+      expect(totalsRes.status).toBe(200);
+      expect(totalsRes.data).toMatchObject({
+        total_lunch_runs: 0,
+        total_lunch_cents: 0,
+        total_participations: 0,
+      });
     } finally {
       await freshPb.stop();
     }
   });
 
-  test("rejects receipts where both lunch_cents and fruit_cents are 0", async () => {
+  test("rejects receipts where both total_cents and fruit_cents are 0", async () => {
     const emptyParticipantsRes = await pb.api("/api/trektrack/receipts", {
       method: "POST",
       token: bramToken,
       body: {
         date: "2026-12-03",
         payer: bram.id,
-        lunch_cents: 0,
+        total_cents: 0,
         fruit_cents: 0,
         participants: [],
       },
@@ -320,7 +334,7 @@ describe("Receipt photos and fruit-only receipts", () => {
       body: {
         date: "2026-12-03",
         payer: bram.id,
-        lunch_cents: 0,
+        total_cents: 0,
         fruit_cents: 0,
         participants: [anna.id, bram.id],
       },

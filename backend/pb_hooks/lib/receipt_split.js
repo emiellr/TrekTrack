@@ -20,6 +20,13 @@ function assertNonNegativeInt(value, fieldName) {
   return value;
 }
 
+function assertPositiveInt(value, fieldName) {
+  if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
+    throw new BadRequestError(`${fieldName} moet een geheel getal groter dan 0 zijn.`);
+  }
+  return value;
+}
+
 function normalizeParticipants(rawParticipants) {
   if (rawParticipants === undefined || rawParticipants === null) {
     return [];
@@ -248,6 +255,12 @@ function validateAndPlanReceipt(app, body, authRecord, options) {
   const isAdmin = isAdminAuth(authRecord, opts);
   const allowedArchivedIds = opts.allowedArchivedMemberIds || null;
 
+  if (Object.prototype.hasOwnProperty.call(body, "lunch_cents")) {
+    throw new BadRequestError(
+      "Het veld lunch_cents wordt niet meer ondersteund; gebruik total_cents en fruit_cents."
+    );
+  }
+
   const rawDate = typeof body.date === "string" ? body.date.trim() : "";
   if (!rawDate) {
     throw new BadRequestError("Datum is verplicht.");
@@ -256,18 +269,15 @@ function validateAndPlanReceipt(app, body, authRecord, options) {
   const payerId = typeof body.payer === "string" ? body.payer.trim() : "";
   assertActiveMember(app, payerId, "Betaler", allowedArchivedIds);
 
-  const lunchCents = assertNonNegativeInt(
-    body.lunch_cents === undefined ? 0 : body.lunch_cents,
-    "lunch_cents"
-  );
+  const totalCents = assertPositiveInt(body.total_cents, "total_cents");
   const fruitCents = assertNonNegativeInt(
     body.fruit_cents === undefined ? 0 : body.fruit_cents,
     "fruit_cents"
   );
-
-  if (lunchCents === 0 && fruitCents === 0) {
-    throw new BadRequestError("Vul een lunchbedrag of fruitbedrag groter dan € 0,00 in.");
+  if (fruitCents > totalCents) {
+    throw new BadRequestError("Het fruitbedrag mag niet hoger zijn dan het totaalbedrag.");
   }
+  const lunchCents = totalCents - fruitCents;
 
   const normalizedParticipants = applyPersonalExtras(
     normalizeParticipants(body.participants),
@@ -314,7 +324,7 @@ function validateAndPlanReceipt(app, body, authRecord, options) {
   return {
     date: rawDate,
     payer: payerId,
-    lunch_cents: lunchCents,
+    total_cents: totalCents,
     fruit_cents: fruitCents,
     fruit_status: fruitStatus,
     note: note,
@@ -361,7 +371,7 @@ function serializeReceipt(record) {
     id: record.id,
     date: record.getString("date"),
     payer: record.getString("payer"),
-    lunch_cents: record.getInt("lunch_cents"),
+    total_cents: record.getInt("total_cents"),
     fruit_cents: record.getInt("fruit_cents"),
     fruit_status: record.getString("fruit_status"),
     photo: photo,
@@ -401,6 +411,7 @@ function serializeItem(record) {
 module.exports = {
   isAdminAuth,
   assertNonNegativeInt,
+  assertPositiveInt,
   normalizeParticipants,
   applyPersonalExtras,
   calculateLunchShares,
