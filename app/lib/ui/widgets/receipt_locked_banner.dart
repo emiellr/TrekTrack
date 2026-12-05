@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/receipt.dart';
+import '../../theme/app_theme.dart';
 
 /// Banner explaining that a reimbursed receipt is locked for non-admin members.
 class ReceiptLockedBanner extends StatelessWidget {
@@ -9,8 +10,15 @@ class ReceiptLockedBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.editorialPalette;
+
     return Card(
-      color: theme.colorScheme.secondaryContainer,
+      elevation: 0,
+      color: palette.lavender.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        side: BorderSide(color: palette.lavender.mid, width: 1),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Row(
@@ -18,14 +26,16 @@ class ReceiptLockedBanner extends StatelessWidget {
           children: [
             Icon(
               Icons.lock_outline,
-              color: theme.colorScheme.onSecondaryContainer,
+              size: 20,
+              color: palette.lavender.ink,
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 receiptLockedMessage,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSecondaryContainer,
+                  color: palette.lavender.ink,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
