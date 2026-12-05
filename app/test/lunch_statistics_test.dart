@@ -70,8 +70,8 @@ void main() {
         findsOneWidget,
       );
       expect(
-        tester.widget<Text>(find.byKey(const Key('lunch-stats-avg-cost'))).data,
-        '—',
+        find.descendant(of: card, matching: find.text('—')),
+        findsOneWidget,
       );
       expect(
         find.descendant(of: card, matching: find.text('Nog geen lunches')),

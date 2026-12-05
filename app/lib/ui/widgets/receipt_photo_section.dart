@@ -56,7 +56,7 @@ class ReceiptPhotoSection extends StatelessWidget {
             const SizedBox(height: 8),
             if (!_hasPhoto) ...[
               Text(
-                'Handig als bewijs voor de maandelijkse fruitdeclaratie en transparantie.',
+                'Handig als bewijs voor de maandelijkse fruitvergoeding en transparantie.',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -182,7 +182,7 @@ class FruitPhotoReminderBanner extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Tip: voeg een foto van het bonnetje toe voor de fruitdeclaratie.',
+                    'Tip: voeg een foto van het bonnetje toe voor de fruitvergoeding.',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: theme.colorScheme.onTertiaryContainer,

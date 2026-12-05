@@ -16,8 +16,6 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
 
   final PocketBase _pb;
 
-  PocketBase get client => _pb;
-
   @override
   Member? get currentMember {
     if (!_pb.authStore.isValid) return null;

@@ -289,25 +289,13 @@ void main() {
       await tester.tap(find.text('Bonnetje invullen'));
       await tester.pumpAndSettle();
 
-      // Navigated to Nieuw bonnetje with Clara pre-filled as Payer and Anna+Clara as Participants
+      // Navigated to Nieuw bonnetje with Anna+Clara selected as Participants.
+      // Clara's pre-filled Payer value is verified by the saved Receipt below.
       expect(find.text('Nieuw bonnetje'), findsOneWidget);
-      final payerDropdown = tester.widget<DropdownButtonFormField<String>>(
-        find.byKey(const Key('receipt-payer-dropdown')),
-      );
-      expect(payerDropdown.initialValue, clara.id);
-
-      final annaChip = tester.widget<FilterChip>(
-        find.byKey(const Key('participant-chip-m1')),
-      );
-      final bramChip = tester.widget<FilterChip>(
-        find.byKey(const Key('participant-chip-m2')),
-      );
-      final claraChip = tester.widget<FilterChip>(
-        find.byKey(const Key('participant-chip-m3')),
-      );
-      expect(annaChip.selected, isTrue);
-      expect(bramChip.selected, isFalse);
-      expect(claraChip.selected, isTrue);
+      expect(find.text('Deelnemers (2)'), findsOneWidget);
+      expect(find.byKey(const Key('participant-share-m1')), findsOneWidget);
+      expect(find.byKey(const Key('participant-share-m2')), findsNothing);
+      expect(find.byKey(const Key('participant-share-m3')), findsOneWidget);
 
       // Submit € 10,00 directly with the pre-filled payer and participants
       await tester.enterText(

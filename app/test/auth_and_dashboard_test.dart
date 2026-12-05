@@ -147,8 +147,13 @@ void main() {
       await tester.tap(find.byKey(const Key('theme-toggle')));
       await tester.pumpAndSettle();
 
-      final appAfterToggle = tester.widget<MaterialApp>(find.byType(MaterialApp));
-      expect(appAfterToggle.themeMode, ThemeMode.dark);
+      expect(find.byTooltip('Lichte modus'), findsOneWidget);
+      expect(find.byTooltip('Donkere modus'), findsNothing);
+      expect(
+        Theme.of(tester.element(find.byKey(const Key('theme-toggle'))))
+            .brightness,
+        Brightness.dark,
+      );
     },
   );
 

@@ -450,7 +450,7 @@ class _FruitScreenState extends ConsumerState<FruitScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 40),
                         child: Center(
                           child: Text(
-                            'Geen fruitdeclaraties in ${formatDutchMonthName(month)}.',
+                            'Geen fruitvergoedingen in ${formatDutchMonthName(month)}.',
                             style: theme.textTheme.bodyLarge?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),

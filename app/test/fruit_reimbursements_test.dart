@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -298,7 +300,7 @@ void main() {
       await tester.tap(find.byKey(const Key('fruit-prev-month')));
       await tester.pumpAndSettle();
       expect(find.text('oktober 2026'), findsOneWidget);
-      expect(find.text('Geen fruitdeclaraties in oktober 2026.'), findsOneWidget);
+      expect(find.text('Geen fruitvergoedingen in oktober 2026.'), findsOneWidget);
 
       // Switch forward back to november 2026
       await tester.tap(find.byKey(const Key('fruit-next-month')));
@@ -551,14 +553,23 @@ void main() {
         findsOneWidget,
       );
 
-      // Switch to november 2026 (empty) -> export button is disabled
+      // Switch to november 2026 (empty) -> export is disabled and does nothing
       await tester.tap(find.byKey(const Key('fruit-prev-month')));
       await tester.pumpAndSettle();
 
-      final exportButton = tester.widget<FilledButton>(
+      final semanticsHandle = tester.ensureSemantics();
+      await tester.pumpAndSettle();
+      final exportButtonSemantics = tester.getSemantics(
         find.byKey(const Key('fruit-export-csv')),
       );
-      expect(exportButton.onPressed, isNull);
+      expect(exportButtonSemantics.flagsCollection.isEnabled, Tristate.isFalse);
+      semanticsHandle.dispose();
+
+      await tester.tap(find.byKey(const Key('fruit-export-csv')));
+      await tester.pumpAndSettle();
+
+      expect(downloader.textDownloads, hasLength(1));
+      expect(downloader.textDownloads.first.filename, 'trektrack-fruit-2026-12.csv');
     },
   );
 }

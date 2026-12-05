@@ -429,7 +429,7 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
         ref.invalidate(receiptsProvider);
         if (!mounted) return;
         final snackMessage = fruitCents > 0 && _selectedPhoto == null
-            ? 'Bonnetje opgeslagen. Tip: voeg later zo mogelijk een foto toe voor de fruitdeclaratie.'
+            ? 'Bonnetje opgeslagen. Tip: voeg later zo mogelijk een foto toe voor de fruitvergoeding.'
             : 'Bonnetje opgeslagen.';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(snackMessage)),
