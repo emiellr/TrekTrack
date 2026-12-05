@@ -299,6 +299,50 @@ class _ReceiptDetailScreenState extends ConsumerState<ReceiptDetailScreen> {
                         ),
                       ),
                     ),
+                    // Optional receipt items breakdown
+                    if (receipt.items.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Card(
+                        key: const Key('receipt-detail-items'),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Artikelen (${receipt.items.length})',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              for (final item in receipt.items)
+                                ListTile(
+                                  key: Key('receipt-detail-item-${item.id}'),
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(
+                                    item.quantity > 1
+                                        ? '${item.quantity}× ${item.name}'
+                                        : item.name,
+                                  ),
+                                  subtitle: Text(
+                                    item.assignedToId != null &&
+                                            item.assignedToId!.isNotEmpty
+                                        ? '${item.category.dutchLabel} • Voor ${_memberName(membersById, item.assignedToId!)}'
+                                        : item.category.dutchLabel,
+                                  ),
+                                  trailing: Text(
+                                    formatEuro(item.amountCents),
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                     // Optional photo section
                     if (receipt.photoUrl.isNotEmpty) ...[
                       const SizedBox(height: 12),

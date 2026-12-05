@@ -500,4 +500,96 @@ void main() {
       expect(find.text('Nog geen bonnetjes vastgelegd.'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'receipt detail screen displays saved receipt items with quantity, category, assignee, and amount',
+    (tester) async {
+      final seeded = Receipt(
+        id: 'r_items',
+        date: DateTime(2026, 12, 4),
+        payerId: anna.id,
+        lunchCents: 950,
+        fruitCents: 350,
+        fruitStatus: ReceiptFruitStatus.open,
+        note: 'Met artikelen',
+        source: ReceiptSource.manual,
+        createdBy: anna.id,
+        updatedBy: anna.id,
+        participants: [
+          ReceiptParticipant(
+            id: 'r_items_p0',
+            receiptId: 'r_items',
+            memberId: anna.id,
+            personalExtraCents: 0,
+            shareCents: 475,
+          ),
+          ReceiptParticipant(
+            id: 'r_items_p1',
+            receiptId: 'r_items',
+            memberId: bram.id,
+            personalExtraCents: 0,
+            shareCents: 475,
+          ),
+        ],
+        items: [
+          ReceiptItem(
+            id: 'i1',
+            receiptId: 'r_items',
+            name: 'Volkoren brood',
+            amountCents: 400,
+            quantity: 2,
+            category: ReceiptItemCategory.lunch,
+          ),
+          ReceiptItem(
+            id: 'i2',
+            receiptId: 'r_items',
+            name: 'Sushi box',
+            amountCents: 550,
+            quantity: 1,
+            category: ReceiptItemCategory.lunch,
+            assignedToId: bram.id,
+          ),
+          ReceiptItem(
+            id: 'i3',
+            receiptId: 'r_items',
+            name: 'Mandarijnen',
+            amountCents: 350,
+            quantity: 1,
+            category: ReceiptItemCategory.fruit,
+          ),
+        ],
+      );
+
+      final repo = InMemoryTrekTrackRepository(
+        members: [anna, bram, clara],
+        initialSession: clara,
+        initialReceipts: [seeded],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [trekTrackRepositoryProvider.overrideWithValue(repo)],
+          child: const TrekTrackApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Geschiedenis'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('receipt-tile-r_items')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('receipt-detail-items')), findsOneWidget);
+      expect(find.text('Artikelen (3)'), findsOneWidget);
+      expect(find.text('2× Volkoren brood'), findsOneWidget);
+      expect(find.text('Lunch'), findsOneWidget);
+      expect(find.text('€ 4,00'), findsOneWidget);
+      expect(find.text('Sushi box'), findsOneWidget);
+      expect(find.text('Lunch • Voor Bram Bakker'), findsOneWidget);
+      expect(find.text('€ 5,50'), findsOneWidget);
+      expect(find.text('Mandarijnen'), findsOneWidget);
+      expect(find.text('Fruit'), findsOneWidget);
+      expect(find.text('€ 3,50'), findsWidgets);
+    },
+  );
 }
