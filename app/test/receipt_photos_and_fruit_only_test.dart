@@ -278,4 +278,73 @@ void main() {
       expect(repo.receipts.first.photo, 'kantoorfruit.png');
     },
   );
+
+  testWidgets(
+    'editing a photo-bearing receipt previews the existing photo and supports removing it',
+    (tester) async {
+      final repo = InMemoryTrekTrackRepository(
+        members: [anna, bram],
+        initialSession: anna,
+        initialReceipts: [
+          Receipt(
+            id: 'r_photo_edit',
+            date: DateTime(2026, 12, 4),
+            payerId: anna.id,
+            lunchCents: 0,
+            fruitCents: 450,
+            fruitStatus: ReceiptFruitStatus.open,
+            photo: 'existing-bon.png',
+            photoUrl: '/api/files/receipts/r_photo_edit/existing-bon.png',
+            note: 'Appels',
+            source: ReceiptSource.manual,
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            trekTrackRepositoryProvider.overrideWithValue(repo),
+          ],
+          child: const TrekTrackApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Navigate to Geschiedenis -> open receipt -> open edit screen
+      await tester.tap(find.text('Geschiedenis'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('receipt-tile-r_photo_edit')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('receipt-edit-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('receipt-edit-button')));
+      await tester.pumpAndSettle();
+
+      // Existing photo preview and filename are displayed; fruit reminder is hidden
+      expect(find.byKey(const Key('receipt-photo-preview')), findsOneWidget);
+      expect(find.text('existing-bon.png'), findsOneWidget);
+      expect(find.byKey(const Key('fruit-photo-reminder')), findsNothing);
+
+      // Remove existing photo
+      await tester.ensureVisible(find.byKey(const Key('receipt-photo-remove')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('receipt-photo-remove')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('receipt-photo-preview')), findsNothing);
+      expect(find.byKey(const Key('receipt-photo-pick')), findsOneWidget);
+      expect(find.byKey(const Key('fruit-photo-reminder')), findsOneWidget);
+
+      // Save changes and verify deleteReceiptPhoto cleared the stored photo
+      await tester.ensureVisible(find.byKey(const Key('receipt-submit')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('receipt-submit')));
+      await tester.pumpAndSettle();
+
+      expect(repo.receipts.first.hasPhoto, isFalse);
+      expect(repo.receipts.first.photo, isEmpty);
+      expect(repo.receipts.first.photoUrl, isEmpty);
+    },
+  );
 }

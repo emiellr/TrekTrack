@@ -63,7 +63,9 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
   bool _itemsExpanded = false;
   ReceiptFruitStatus _selectedFruitStatus = ReceiptFruitStatus.open;
   ReceiptPhoto? _selectedPhoto;
-  bool _existingHasPhoto = false;
+  String _existingPhotoName = '';
+  String _existingPhotoUrl = '';
+  bool _removeExistingPhoto = false;
   bool _initializedFromData = false;
   bool _isSubmitting = false;
   String? _errorMessage;
@@ -100,8 +102,13 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
     return parseEuroToCents(raw) ?? 0;
   }
 
+  bool get _hasOriginalPhoto =>
+      _existingPhotoName.isNotEmpty || _existingPhotoUrl.isNotEmpty;
+
+  bool get _hasActiveExistingPhoto => !_removeExistingPhoto && _hasOriginalPhoto;
+
   bool get _shouldShowFruitPhotoReminder =>
-      _parsedFruitCents > 0 && _selectedPhoto == null && !_existingHasPhoto;
+      _parsedFruitCents > 0 && _selectedPhoto == null && !_hasActiveExistingPhoto;
 
   bool get _isFruitOnly => _parsedLunchCents == 0 && _parsedFruitCents > 0;
 
@@ -112,6 +119,7 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
       if (picked != null && mounted) {
         setState(() {
           _selectedPhoto = picked;
+          _removeExistingPhoto = false;
           _errorMessage = null;
         });
       }
@@ -131,6 +139,9 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
   void _removePhoto() {
     setState(() {
       _selectedPhoto = null;
+      if (_hasOriginalPhoto) {
+        _removeExistingPhoto = true;
+      }
     });
   }
 
@@ -198,7 +209,9 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
       _fruitController.text = _formatCentsForInput(editingReceipt.fruitCents);
       _noteController.text = editingReceipt.note;
       _selectedFruitStatus = editingReceipt.fruitStatus;
-      _existingHasPhoto = editingReceipt.hasPhoto;
+      _existingPhotoName = editingReceipt.photo;
+      _existingPhotoUrl = editingReceipt.photoUrl;
+      _removeExistingPhoto = false;
       _selectedParticipantIds
         ..clear()
         ..addAll(editingReceipt.participants.map((p) => p.memberId));
@@ -396,6 +409,8 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
         );
         if (_selectedPhoto != null) {
           await repository.uploadReceiptPhoto(editingId, _selectedPhoto!);
+        } else if (_removeExistingPhoto && _hasOriginalPhoto) {
+          await repository.deleteReceiptPhoto(editingId);
         }
         ref.invalidate(activeMembersProvider);
         ref.invalidate(allMembersProvider);
@@ -834,6 +849,10 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
               // Optional receipt photo
               ReceiptPhotoSection(
                 selectedPhoto: _selectedPhoto,
+                existingPhotoName:
+                    _hasActiveExistingPhoto ? _existingPhotoName : '',
+                existingPhotoUrl:
+                    _hasActiveExistingPhoto ? _existingPhotoUrl : '',
                 enabled: !_isSubmitting,
                 onPickPhoto: _pickPhoto,
                 onRemovePhoto: _removePhoto,

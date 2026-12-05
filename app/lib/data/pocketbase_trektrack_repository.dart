@@ -140,7 +140,6 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
   @override
   Future<Receipt> createReceipt(CreateReceiptInput input) async {
     try {
-      final participantSet = input.participantIds.toSet();
       final body = <String, dynamic>{
         'date': _formatApiDate(input.date),
         'payer': input.payerId,
@@ -170,14 +169,6 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
               },
           ],
       };
-
-      final extraNonParticipants = <String, int>{
-        for (final entry in input.personalExtrasByMemberId.entries)
-          if (!participantSet.contains(entry.key)) entry.key: entry.value,
-      };
-      if (extraNonParticipants.isNotEmpty) {
-        body['personal_extras'] = extraNonParticipants;
-      }
 
       final response = await _pb.send<Map<String, dynamic>>(
         '/api/trektrack/receipts',
