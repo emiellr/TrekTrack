@@ -40,21 +40,21 @@ void main() {
   final anna = Member(
     id: 'm1',
     name: 'Anna Admin',
-    email: 'anna@mett.nl',
+    email: 'anna@example.com',
     role: MemberRole.admin,
     balanceCents: 0,
   );
   final bram = Member(
     id: 'm2',
     name: 'Bram, "Bakker"',
-    email: 'bram@mett.nl',
+    email: 'bram@example.com',
     role: MemberRole.member,
     balanceCents: 0,
   );
   final oud = Member(
     id: 'm3',
     name: 'Oud Collega',
-    email: 'oud@mett.nl',
+    email: 'oud@example.com',
     role: MemberRole.member,
     archived: true,
     balanceCents: 0,
@@ -123,9 +123,9 @@ void main() {
       expect(
         csv,
         'Maand,Lid,E-mail,Datum,Fruitbedrag,Status,Referentie,Notitie\r\n'
-        '2026-12,Anna Admin,anna@mett.nl,2026-12-02,3.25,Open,r1,Bananen en peren\r\n'
-        '2026-12,"Bram, ""Bakker""",bram@mett.nl,2026-12-10,4.50,Uitbetaald,r2,"Appels, ""bio""\nAH XL"\r\n'
-        '2026-12,Oud Collega,oud@mett.nl,2026-12-05,6.00,Open,r3,\r\n',
+        '2026-12,Anna Admin,anna@example.com,2026-12-02,3.25,Open,r1,Bananen en peren\r\n'
+        '2026-12,"Bram, ""Bakker""",bram@example.com,2026-12-10,4.50,Uitbetaald,r2,"Appels, ""bio""\nAH XL"\r\n'
+        '2026-12,Oud Collega,oud@example.com,2026-12-05,6.00,Open,r3,\r\n',
       );
     },
   );
@@ -549,8 +549,8 @@ void main() {
       expect(
         downloader.textDownloads.first.content,
         'Maand,Lid,E-mail,Datum,Fruitbedrag,Status,Referentie,Notitie\r\n'
-        '2026-12,Anna Admin,anna@mett.nl,2026-12-02,4.25,Open,r_dec_1,"Appels, bio"\r\n'
-        '2026-12,"Bram, ""Bakker""",bram@mett.nl,2026-12-05,3.00,Uitbetaald,r_dec_2,Bananen\r\n',
+        '2026-12,Anna Admin,anna@example.com,2026-12-02,4.25,Open,r_dec_1,"Appels, bio"\r\n'
+        '2026-12,"Bram, ""Bakker""",bram@example.com,2026-12-05,3.00,Uitbetaald,r_dec_2,Bananen\r\n',
       );
       expect(
         find.text('CSV geëxporteerd: trektrack-fruit-2026-12.csv'),

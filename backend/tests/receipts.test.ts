@@ -13,33 +13,33 @@ describe("Equal-split receipts and live member balances", () => {
   beforeAll(async () => {
     pb = await startTestPocketBase();
     anna = await pb.seedMember({
-      email: "anna@mett.nl",
+      email: "anna@example.com",
       password: "Password123!",
       name: "Anna",
       role: "admin",
     });
     bram = await pb.seedMember({
-      email: "bram@mett.nl",
+      email: "bram@example.com",
       password: "Password123!",
       name: "Bram",
       role: "member",
     });
     clara = await pb.seedMember({
-      email: "clara@mett.nl",
+      email: "clara@example.com",
       password: "Password123!",
       name: "Clara",
       role: "member",
     });
     archivedMember = await pb.seedMember({
-      email: "oud@mett.nl",
+      email: "oud@example.com",
       password: "Password123!",
       name: "Oud Collega",
       role: "member",
       archived: true,
     });
 
-    annaToken = (await pb.authMember("anna@mett.nl", "Password123!")).token;
-    bramToken = (await pb.authMember("bram@mett.nl", "Password123!")).token;
+    annaToken = (await pb.authMember("anna@example.com", "Password123!")).token;
+    bramToken = (await pb.authMember("bram@example.com", "Password123!")).token;
   });
 
   afterAll(async () => {
@@ -100,24 +100,24 @@ describe("Equal-split receipts and live member balances", () => {
     const freshPb = await startTestPocketBase();
     try {
       const mA = await freshPb.seedMember({
-        email: "a@mett.nl",
+        email: "a@example.com",
         password: "Password123!",
         name: "Alpha",
         role: "member",
       });
       const mB = await freshPb.seedMember({
-        email: "b@mett.nl",
+        email: "b@example.com",
         password: "Password123!",
         name: "Beta",
         role: "member",
       });
       const mC = await freshPb.seedMember({
-        email: "c@mett.nl",
+        email: "c@example.com",
         password: "Password123!",
         name: "Gamma",
         role: "member",
       });
-      const token = (await freshPb.authMember("a@mett.nl", "Password123!")).token;
+      const token = (await freshPb.authMember("a@example.com", "Password123!")).token;
 
       // Sort IDs ascending to know the exact deterministic order
       const sortedIds = [mA.id, mB.id, mC.id].sort((x, y) => (x < y ? -1 : x > y ? 1 : 0));
@@ -399,24 +399,24 @@ describe("Equal-split receipts and live member balances", () => {
     const freshPb = await startTestPocketBase();
     try {
       const m1 = await freshPb.seedMember({
-        email: "p1@mett.nl",
+        email: "p1@example.com",
         password: "Password123!",
         name: "Piet",
         role: "member",
       });
       const m2 = await freshPb.seedMember({
-        email: "p2@mett.nl",
+        email: "p2@example.com",
         password: "Password123!",
         name: "Quinten",
         role: "member",
       });
       const m3 = await freshPb.seedMember({
-        email: "p3@mett.nl",
+        email: "p3@example.com",
         password: "Password123!",
         name: "Roos",
         role: "member",
       });
-      const token = (await freshPb.authMember("p1@mett.nl", "Password123!")).token;
+      const token = (await freshPb.authMember("p1@example.com", "Password123!")).token;
 
       // Open SSE connection and subscribe to receipts
       const controller = new AbortController();
@@ -501,18 +501,18 @@ describe("Equal-split receipts and live member balances", () => {
     const freshPb = await startTestPocketBase();
     try {
       const mAnna = await freshPb.seedMember({
-        email: "anna-rt@mett.nl",
+        email: "anna-rt@example.com",
         password: "Password123!",
         name: "Anna",
         role: "member",
       });
       const mBram = await freshPb.seedMember({
-        email: "bram-rt@mett.nl",
+        email: "bram-rt@example.com",
         password: "Password123!",
         name: "Bram",
         role: "member",
       });
-      const token = (await freshPb.authMember("anna-rt@mett.nl", "Password123!")).token;
+      const token = (await freshPb.authMember("anna-rt@example.com", "Password123!")).token;
 
       // €10,00 Receipt Total including €2,00 Fruit Total -> €8,00 derived Lunch Total (€4,00 each)
       const createRes = await freshPb.api("/api/trektrack/receipts", {
