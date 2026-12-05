@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { startTestPocketBase, type TestPocketBase } from "./helpers/pocketbase";
 
-describe("lunch_statistics and lunch_overview_statistics views", () => {
+describe("member_lunch_statistics and lunch_totals views", () => {
   let pb: TestPocketBase;
   let admin: any;
   let bram: any;
@@ -45,15 +45,15 @@ describe("lunch_statistics and lunch_overview_statistics views", () => {
   });
 
   test("requires auth and returns zeroed statistics when no lunch receipts exist", async () => {
-    const anonMemberStats = await pb.api("/api/collections/lunch_statistics/records");
+    const anonMemberStats = await pb.api("/api/collections/member_lunch_statistics/records");
     expect(anonMemberStats.status).toBe(200);
     expect(anonMemberStats.data.items).toEqual([]);
 
-    const anonOverview = await pb.api("/api/collections/lunch_overview_statistics/records");
+    const anonOverview = await pb.api("/api/collections/lunch_totals/records");
     expect(anonOverview.status).toBe(200);
     expect(anonOverview.data.items).toEqual([]);
 
-    const overviewRes = await pb.api("/api/collections/lunch_overview_statistics/records", {
+    const overviewRes = await pb.api("/api/collections/lunch_totals/records", {
       token: bramToken,
     });
     expect(overviewRes.status).toBe(200);
@@ -67,7 +67,7 @@ describe("lunch_statistics and lunch_overview_statistics views", () => {
     });
 
     const memberStatsRes = await pb.api(
-      "/api/collections/lunch_statistics/records?sort=name",
+      "/api/collections/member_lunch_statistics/records?sort=name",
       { token: bramToken }
     );
     expect(memberStatsRes.status).toBe(200);
@@ -174,7 +174,7 @@ describe("lunch_statistics and lunch_overview_statistics views", () => {
     expect(s2.status).toBe(200);
 
     // Overall: 3 lunch runs, 1500+1200+1000 = 3700 cents, 3+2+2 = 7 participations -> ROUND(3700/7) = 529
-    const overviewRes = await pb.api("/api/collections/lunch_overview_statistics/records", {
+    const overviewRes = await pb.api("/api/collections/lunch_totals/records", {
       token: bramToken,
     });
     expect(overviewRes.status).toBe(200);
@@ -189,7 +189,7 @@ describe("lunch_statistics and lunch_overview_statistics views", () => {
 
     // Per-member stats
     const memberStatsRes = await pb.api(
-      "/api/collections/lunch_statistics/records?sort=-times_paid,name",
+      "/api/collections/member_lunch_statistics/records?sort=-times_paid,name",
       { token: bramToken }
     );
     expect(memberStatsRes.status).toBe(200);
@@ -243,7 +243,7 @@ describe("lunch_statistics and lunch_overview_statistics views", () => {
     expect(archiveRes.status).toBe(200);
 
     // Unfiltered view preserves Archived Member's historical stats with archived=true
-    const allAfterArchive = await pb.api("/api/collections/lunch_statistics/records", {
+    const allAfterArchive = await pb.api("/api/collections/member_lunch_statistics/records", {
       token: bramToken,
     });
     expect(allAfterArchive.status).toBe(200);
@@ -260,7 +260,7 @@ describe("lunch_statistics and lunch_overview_statistics views", () => {
 
     // Active-only filter excludes Archived Member cleanly
     const activeAfterArchive = await pb.api(
-      "/api/collections/lunch_statistics/records?filter=(archived=false)&sort=-times_paid,name",
+      "/api/collections/member_lunch_statistics/records?filter=(archived=false)&sort=-times_paid,name",
       { token: bramToken }
     );
     expect(activeAfterArchive.status).toBe(200);
@@ -272,7 +272,7 @@ describe("lunch_statistics and lunch_overview_statistics views", () => {
 
     // Overall average still includes historical lunch receipts from the Archived Member
     const overviewAfterArchive = await pb.api(
-      "/api/collections/lunch_overview_statistics/records",
+      "/api/collections/lunch_totals/records",
       { token: bramToken }
     );
     expect(overviewAfterArchive.data.items[0]).toMatchObject({
@@ -292,7 +292,7 @@ describe("lunch_statistics and lunch_overview_statistics views", () => {
     expect(deleteRes.status).toBe(204);
 
     const overviewAfterDelete = await pb.api(
-      "/api/collections/lunch_overview_statistics/records",
+      "/api/collections/lunch_totals/records",
       { token: bramToken }
     );
     expect(overviewAfterDelete.data.items[0]).toMatchObject({
@@ -303,7 +303,7 @@ describe("lunch_statistics and lunch_overview_statistics views", () => {
     });
 
     const daanAfterDelete = await pb.api(
-      `/api/collections/lunch_statistics/records/${daan.id}`,
+      `/api/collections/member_lunch_statistics/records/${daan.id}`,
       { token: bramToken }
     );
     expect(daanAfterDelete.status).toBe(200);

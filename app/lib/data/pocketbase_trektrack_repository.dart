@@ -470,8 +470,8 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
   @override
   Future<LunchStatistics> getLunchStatistics() async {
     final results = await Future.wait([
-      _pb.collection('lunch_overview_statistics').getFullList(),
-      _pb.collection('lunch_statistics').getFullList(sort: '-times_paid,name'),
+      _pb.collection('lunch_totals').getFullList(),
+      _pb.collection('member_lunch_statistics').getFullList(sort: '-times_paid,name'),
     ]);
     final overviewRecords = results[0];
     final memberRecords = results[1];
