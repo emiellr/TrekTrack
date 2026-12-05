@@ -8,6 +8,9 @@ A self-hosted, Dutch mobile-first web app (PWA) for teams that share daily groce
 
 TrekTrack pairs a **Flutter Web** frontend with a **PocketBase** backend and ships as a **single self-contained static binary** with the web app, SQLite database engine, migrations, and server-side hooks embedded.
 
+> [!NOTE]
+> **AI Disclosure:** This software was built with AI assistance using **Google Gemini 4 Neon** via **AGY CLI**, alongside **Matt Pocock's skills suite**. All code was reviewed, audited, and verified against the full Flutter, PocketBase, and Go test suites.
+
 ---
 
 ## Features
