@@ -9,6 +9,7 @@ import '../../domain/receipt.dart';
 import '../../state/providers.dart';
 import '../../theme/app_theme.dart';
 import '../shell/editorial_layout.dart';
+import '../widgets/editorial_illustrations.dart';
 import '../widgets/lunch_statistics_card.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
@@ -107,11 +108,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               Text(
                 'Kan leden niet laden.',
                 style: theme.textTheme.titleMedium?.copyWith(
-                  color: theme.colorScheme.error,
+                  color: palette.negative.ink,
                 ),
               ),
               const SizedBox(height: 12),
-              FilledButton.tonal(
+              OutlinedButton(
                 onPressed: () => ref.invalidate(activeMembersProvider),
                 child: const Text('Opnieuw proberen'),
               ),
@@ -120,9 +121,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           data: (members) {
             if (members.isEmpty) {
               return ListView(
-                padding: const EdgeInsets.all(24),
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 24,
+                ),
                 children: const [
-                  Center(child: Text('Geen actieve leden gevonden.')),
+                  EditorialEmptyState(
+                    illustration: EditorialIllustrationKind.emptyMembers,
+                    title: 'Geen actieve leden gevonden.',
+                    subtitle:
+                        'Voeg een lid toe via Beheer om samen de lunchbalans bij te houden.',
+                  ),
                 ],
               );
             }
@@ -180,6 +190,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     required Set<String> selectedMemberIds,
   }) {
     final theme = Theme.of(context);
+    final palette = context.editorialPalette;
     final selectedCount = selectedMemberIds.length;
     final participantLabel =
         selectedCount == 1 ? '1 deelnemer' : '$selectedCount deelnemers';
@@ -190,16 +201,20 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       children: [
         Text(
           'Lunchbalans',
-          style: theme.textTheme.titleLarge,
+          style: theme.textTheme.headlineMedium?.copyWith(
+            color: palette.ink,
+          ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Flexible(
               child: Text(
                 'Wie gaat er mee?',
-                style: theme.textTheme.titleMedium,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: palette.ink,
+                ),
               ),
             ),
             Row(
@@ -220,13 +235,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
         if (suggestedPayer != null)
           Card(
             key: const Key('suggested-payer-card'),
-            color: theme.colorScheme.primaryContainer,
+            elevation: 0,
+            color: palette.warmCream,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+              side: BorderSide(color: palette.borderWarm, width: 1),
+            ),
             child: Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -234,20 +254,22 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     children: [
                       Icon(
                         Icons.payments_outlined,
-                        color: theme.colorScheme.onPrimaryContainer,
+                        size: 18,
+                        color: palette.amber.ink,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           'Aan de beurt om te betalen ($participantLabel)',
                           style: theme.textTheme.labelLarge?.copyWith(
-                            color: theme.colorScheme.onPrimaryContainer,
+                            color: palette.amber.ink,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -256,7 +278,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           suggestedPayer.name,
                           key: const Key('suggested-payer-name'),
                           style: theme.textTheme.headlineSmall?.copyWith(
-                            color: theme.colorScheme.onPrimaryContainer,
+                            color: palette.ink,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -264,18 +286,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       Text(
                         formatEuro(suggestedPayer.balanceCents),
                         key: const Key('suggested-payer-balance'),
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: theme.colorScheme.onPrimaryContainer,
-                          fontWeight: FontWeight.w600,
+                        style: AppTypography.tabularCurrency(
+                          theme.textTheme.titleMedium?.copyWith(
+                            color: palette.ink,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 14),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
                       key: const Key('fill-receipt-button'),
+                      style: AppButtonStyles.spotlight(context),
                       onPressed: () => _openPrefilledReceipt(
                         suggestedPayer,
                         selectedMemberIds,
@@ -292,10 +317,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           Text(
             'Tik op wie er vandaag meegaat om te zien wie er aan de beurt is.',
             style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+              color: palette.inkMuted,
             ),
           ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
       ],
     );
   }
@@ -307,51 +332,67 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     required bool isSuggestedPayer,
   }) {
     final theme = Theme.of(context);
+    final palette = context.editorialPalette;
+    final isDark = theme.brightness == Brightness.dark;
     final balanceColor = member.balanceCents < 0
-        ? theme.colorScheme.error
+        ? palette.negative.ink
         : member.balanceCents > 0
-            ? theme.colorScheme.primary
-            : theme.colorScheme.onSurface;
+            ? palette.positive.ink
+            : palette.ink;
 
     final cardColor = isSuggestedPayer
-        ? theme.colorScheme.secondaryContainer
+        ? palette.warmCream
         : isSelected
-            ? theme.colorScheme.surfaceContainerHighest
-            : null;
+            ? palette.softCream
+            : palette.surface;
+
+    final borderSide = isSuggestedPayer
+        ? BorderSide(
+            color: isDark ? palette.spotlight : palette.ink,
+            width: 2,
+          )
+        : BorderSide(
+            color: isSelected ? palette.borderWarm : palette.border,
+            width: 1,
+          );
 
     return Card(
       key: Key('member-tile-${member.id}'),
+      elevation: 0,
       color: cardColor,
-      shape: isSuggestedPayer
-          ? RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(
-                color: theme.colorScheme.primary,
-                width: 2,
-              ),
-            )
-          : null,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        side: borderSide,
+      ),
       child: ListTile(
         onTap: () => _toggleMember(member.id),
         leading: Checkbox(
           value: isSelected,
           onChanged: (_) => _toggleMember(member.id),
         ),
-        title: Text(member.name),
+        title: Text(
+          member.name,
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: palette.ink,
+            fontWeight: isSuggestedPayer ? FontWeight.w700 : FontWeight.w600,
+          ),
+        ),
         subtitle: isSuggestedPayer
             ? Text(
                 'Aan de beurt',
                 style: theme.textTheme.labelMedium?.copyWith(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.w600,
+                  color: palette.amber.ink,
+                  fontWeight: FontWeight.w700,
                 ),
               )
             : null,
         trailing: Text(
           formatEuro(member.balanceCents),
-          style: theme.textTheme.titleMedium?.copyWith(
-            color: balanceColor,
-            fontWeight: FontWeight.w600,
+          style: AppTypography.tabularCurrency(
+            theme.textTheme.titleMedium?.copyWith(
+              color: balanceColor,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
       ),
