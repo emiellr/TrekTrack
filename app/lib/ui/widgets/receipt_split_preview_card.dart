@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/currency.dart';
 import '../../domain/member.dart';
 import '../../domain/receipt.dart';
+import '../../domain/receipt_form_validator.dart';
 
 /// Live Shared Pool + per-participant Personal Extra inputs and share preview.
 class ReceiptSplitPreviewCard extends StatelessWidget {
@@ -15,8 +16,7 @@ class ReceiptSplitPreviewCard extends StatelessWidget {
     required this.enabled,
     required this.extraControllerFor,
     required this.onExtraChanged,
-    this.totalCents = 0,
-    this.fruitCents = 0,
+    this.amounts,
   });
 
   final List<Member> selectedMembers;
@@ -25,8 +25,7 @@ class ReceiptSplitPreviewCard extends StatelessWidget {
   final bool enabled;
   final TextEditingController Function(String memberId) extraControllerFor;
   final VoidCallback onExtraChanged;
-  final int totalCents;
-  final int fruitCents;
+  final ResolvedReceiptAmounts? amounts;
 
   @override
   Widget build(BuildContext context) {
@@ -42,10 +41,10 @@ class ReceiptSplitPreviewCard extends StatelessWidget {
               "Verdeling & persoonlijke extra's",
               style: theme.textTheme.titleSmall,
             ),
-            if (preview != null && fruitCents > 0) ...[
+            if (preview != null && amounts != null && amounts!.fruitCents > 0) ...[
               const SizedBox(height: 4),
               Text(
-                'Totaal ${formatEuro(totalCents)} − fruit ${formatEuro(fruitCents)} = lunch ${formatEuro(preview!.lunchCents)}',
+                'Totaal ${formatEuro(amounts!.totalCents)} − fruit ${formatEuro(amounts!.fruitCents)} = lunch ${formatEuro(amounts!.lunchCents)}',
                 key: const Key('split-preview-lunch-breakdown'),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,

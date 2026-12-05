@@ -583,61 +583,7 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
                   border: OutlineInputBorder(),
                 ),
               ),
-              Builder(
-                builder: (_) {
-                  final resolved = _resolvedAmounts;
-                  final amounts = resolved.amounts;
-                  if (amounts == null && resolved.error != null) {
-                    return Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Container(
-                        key: const Key('derived-lunch-summary'),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.errorContainer,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          resolved.error!,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onErrorContainer,
-                          ),
-                        ),
-                      ),
-                    );
-                  }
-                  if (amounts == null || amounts.totalCents <= 0) {
-                    return const SizedBox.shrink();
-                  }
-                  final summaryText = amounts.fruitCents > 0
-                      ? 'Lunchbedrag: ${formatEuro(amounts.lunchCents)} (totaal ${formatEuro(amounts.totalCents)} − fruit ${formatEuro(amounts.fruitCents)})'
-                      : 'Lunchbedrag: ${formatEuro(amounts.lunchCents)}';
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Container(
-                      key: const Key('derived-lunch-summary'),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.secondaryContainer,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        summaryText,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSecondaryContainer,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
+              _buildDerivedLunchSummary(theme),
               if (widget.isEditMode && isAdmin) ...[
                 const SizedBox(height: 16),
                 DropdownButtonFormField<ReceiptFruitStatus>(
@@ -670,106 +616,105 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
                 ),
               ],
               const SizedBox(height: 20),
-              // Participants multi-select
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Deelnemers (${_selectedParticipantIds.length})',
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextButton(
-                        onPressed: _isSubmitting
-                            ? null
-                            : () {
-                                setState(() {
-                                  _selectedParticipantIds
-                                    ..clear()
-                                    ..addAll(members.map((m) => m.id));
-                                });
-                              },
-                        child: const Text('Iedereen'),
-                      ),
-                      TextButton(
-                        onPressed: _isSubmitting
-                            ? null
-                            : () {
-                                setState(() {
-                                  for (final id in _selectedParticipantIds) {
-                                    _clearExtraFor(id);
-                                  }
-                                  _selectedParticipantIds.clear();
-                                });
-                              },
-                        child: const Text('Niemand'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              if (_isFruitOnly) ...[
+              // Participants multi-select (hidden for fruit-only receipts)
+              if (_isFruitOnly)
                 Text(
                   'Alleen kantoorfruit: deelnemers zijn niet nodig en de lunchbalans verandert niet.',
                   key: const Key('fruit-only-participants-hint'),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
+                )
+              else ...[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Deelnemers (${_selectedParticipantIds.length})',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextButton(
+                          onPressed: _isSubmitting
+                              ? null
+                              : () {
+                                  setState(() {
+                                    _selectedParticipantIds
+                                      ..clear()
+                                      ..addAll(members.map((m) => m.id));
+                                  });
+                                },
+                          child: const Text('Iedereen'),
+                        ),
+                        TextButton(
+                          onPressed: _isSubmitting
+                              ? null
+                              : () {
+                                  setState(() {
+                                    for (final id in _selectedParticipantIds) {
+                                      _clearExtraFor(id);
+                                    }
+                                    _selectedParticipantIds.clear();
+                                  });
+                                },
+                          child: const Text('Niemand'),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 8),
-              ],
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final member in sortedAlphabetically)
-                    FilterChip(
-                      key: Key('participant-chip-${member.id}'),
-                      label: Text(member.displayName),
-                      selected: _selectedParticipantIds.contains(member.id),
-                      onSelected: _isSubmitting
-                          ? null
-                          : (selected) {
-                              setState(() {
-                                if (selected) {
-                                  _selectedParticipantIds.add(member.id);
-                                } else {
-                                  _selectedParticipantIds.remove(member.id);
-                                  _clearExtraFor(member.id);
-                                }
-                              });
-                            },
-                    ),
-                ],
-              ),
-              if (_selectedParticipantIds.isNotEmpty && !_isFruitOnly) ...[
-                const SizedBox(height: 16),
-                Builder(
-                  builder: (_) {
-                    final splitResult = computeReceiptSplitPreview(
-                      totalRaw: _totalController.text,
-                      fruitRaw: _fruitController.text,
-                      participantIds: _selectedParticipantIds,
-                      rawExtraFor: (memberId) =>
-                          _personalExtraControllers[memberId]?.text ?? '',
-                    );
-                    return ReceiptSplitPreviewCard(
-                      selectedMembers: sortedAlphabetically
-                          .where((m) => _selectedParticipantIds.contains(m.id))
-                          .toList(),
-                      preview: splitResult.preview,
-                      previewWarning: splitResult.warning,
-                      enabled: !_isSubmitting,
-                      extraControllerFor: _extraControllerFor,
-                      onExtraChanged: () => setState(() {}),
-                      totalCents: splitResult.amounts?.totalCents ?? 0,
-                      fruitCents: splitResult.amounts?.fruitCents ?? 0,
-                    );
-                  },
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final member in sortedAlphabetically)
+                      FilterChip(
+                        key: Key('participant-chip-${member.id}'),
+                        label: Text(member.displayName),
+                        selected: _selectedParticipantIds.contains(member.id),
+                        onSelected: _isSubmitting
+                            ? null
+                            : (selected) {
+                                setState(() {
+                                  if (selected) {
+                                    _selectedParticipantIds.add(member.id);
+                                  } else {
+                                    _selectedParticipantIds.remove(member.id);
+                                    _clearExtraFor(member.id);
+                                  }
+                                });
+                              },
+                      ),
+                  ],
                 ),
+                if (_selectedParticipantIds.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Builder(
+                    builder: (_) {
+                      final splitResult = computeReceiptSplitPreview(
+                        totalRaw: _totalController.text,
+                        fruitRaw: _fruitController.text,
+                        participantIds: _selectedParticipantIds,
+                        rawExtraFor: (memberId) =>
+                            _personalExtraControllers[memberId]?.text ?? '',
+                      );
+                      return ReceiptSplitPreviewCard(
+                        selectedMembers: sortedAlphabetically
+                            .where((m) => _selectedParticipantIds.contains(m.id))
+                            .toList(),
+                        preview: splitResult.preview,
+                        previewWarning: splitResult.warning,
+                        enabled: !_isSubmitting,
+                        extraControllerFor: _extraControllerFor,
+                        onExtraChanged: () => setState(() {}),
+                        amounts: splitResult.amounts,
+                      );
+                    },
+                  ),
+                ],
               ],
               const SizedBox(height: 20),
               // Optional collapsible Receipt Items section
@@ -861,4 +806,45 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
     );
   }
 
+  Widget _buildDerivedLunchSummary(ThemeData theme) {
+    final resolved = _resolvedAmounts;
+    final amounts = resolved.amounts;
+    final isError = amounts == null && resolved.error != null;
+
+    final String message;
+    if (isError) {
+      message = resolved.error!;
+    } else if (amounts != null && amounts.totalCents > 0) {
+      message = amounts.fruitCents > 0
+          ? 'Lunchbedrag: ${formatEuro(amounts.lunchCents)} (totaal ${formatEuro(amounts.totalCents)} − fruit ${formatEuro(amounts.fruitCents)})'
+          : 'Lunchbedrag: ${formatEuro(amounts.lunchCents)}';
+    } else {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Container(
+        key: const Key('derived-lunch-summary'),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: isError
+              ? theme.colorScheme.errorContainer
+              : theme.colorScheme.secondaryContainer,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          message,
+          style: isError
+              ? theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onErrorContainer,
+                )
+              : theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSecondaryContainer,
+                  fontWeight: FontWeight.w500,
+                ),
+        ),
+      ),
+    );
+  }
 }

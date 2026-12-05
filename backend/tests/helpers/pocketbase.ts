@@ -74,6 +74,11 @@ export async function startTestPocketBase(
   const migrationsDir = options.migrationsDir ?? path.join(BACKEND_ROOT, "pb_migrations");
   const hooksDir = options.hooksDir ?? path.join(BACKEND_ROOT, "pb_hooks");
   const keepDataDir = options.keepDataDir ?? false;
+  const cleanupDataDir = () => {
+    if (!keepDataDir) {
+      rmSync(dataDir, { recursive: true, force: true });
+    }
+  };
   const port = await getFreePort();
   const baseUrl = `http://127.0.0.1:${port}`;
 
@@ -92,9 +97,7 @@ export async function startTestPocketBase(
   ];
   const upsert = spawnSync(bin, upsertArgs, { encoding: "utf-8" });
   if (upsert.status !== 0) {
-    if (!keepDataDir) {
-      rmSync(dataDir, { recursive: true, force: true });
-    }
+    cleanupDataDir();
     throw new Error(
       `pocketbase superuser upsert failed (exit ${upsert.status}):\n${upsert.stdout}\n${upsert.stderr}`
     );
@@ -124,9 +127,7 @@ export async function startTestPocketBase(
   let healthy = false;
   while (Date.now() < deadline) {
     if (child.exitCode !== null) {
-      if (!keepDataDir) {
-        rmSync(dataDir, { recursive: true, force: true });
-      }
+      cleanupDataDir();
       throw new Error(`pocketbase exited early (${child.exitCode}):\n${output}`);
     }
     try {
@@ -143,9 +144,7 @@ export async function startTestPocketBase(
 
   if (!healthy) {
     child.kill("SIGKILL");
-    if (!keepDataDir) {
-      rmSync(dataDir, { recursive: true, force: true });
-    }
+    cleanupDataDir();
     throw new Error(`pocketbase did not become healthy in time:\n${output}`);
   }
 
@@ -240,9 +239,7 @@ export async function startTestPocketBase(
         });
       });
     }
-    if (!keepDataDir) {
-      rmSync(dataDir, { recursive: true, force: true });
-    }
+    cleanupDataDir();
   };
 
   return {
