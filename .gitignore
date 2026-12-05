@@ -2,6 +2,11 @@
 .scratch/
 .worktrees/
 
+# Staged Flutter Web bundle for Go //go:embed and built release binaries
+webdist/*
+!webdist/.gitkeep
+dist/
+
 # PocketBase runtime data & binaries
 backend/pb_data/
 backend/bin/

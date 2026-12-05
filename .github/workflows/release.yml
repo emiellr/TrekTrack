@@ -1,0 +1,230 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version string embedded in binaries (defaults to tag name or dev-<sha>)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build-web:
+    name: Build & test Flutter Web
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.50.1"
+          cache: true
+
+      - name: Install Flutter dependencies
+        working-directory: app
+        run: flutter pub get
+
+      - name: Analyze Flutter app
+        working-directory: app
+        run: flutter analyze
+
+      - name: Run Flutter tests
+        working-directory: app
+        run: flutter test
+
+      - name: Build Flutter Web release bundle
+        working-directory: app
+        run: |
+          flutter build web --release
+          rm -f build/web/.last_build_id
+
+      - name: Upload web bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: webdist
+          path: app/build/web
+          if-no-files-found: error
+          retention-days: 1
+
+  verify:
+    name: Verify single binary
+    runs-on: ubuntu-latest
+    needs: build-web
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download web bundle artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: webdist
+          path: webdist
+
+      - name: Verify staged web assets
+        run: test -f webdist/index.html
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Run Go tests (including embedded single-binary end-to-end test)
+        run: go test -count=1 ./...
+
+      - name: Build verification binary
+        run: CGO_ENABLED=0 go build -trimpath -o dist/trektrack ./cmd/trektrack
+
+      - name: Run backend integration tests against single binary
+        working-directory: backend
+        env:
+          POCKETBASE_BIN: ${{ github.workspace }}/dist/trektrack
+        run: bun test
+
+  build-binaries:
+    name: Build (${{ matrix.goos }}/${{ matrix.goarch }})
+    runs-on: ubuntu-latest
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+            archive: tar.gz
+            ext: ""
+          - goos: linux
+            goarch: arm64
+            archive: tar.gz
+            ext: ""
+          - goos: darwin
+            goarch: amd64
+            archive: tar.gz
+            ext: ""
+          - goos: darwin
+            goarch: arm64
+            archive: tar.gz
+            ext: ""
+          - goos: windows
+            goarch: amd64
+            archive: zip
+            ext: ".exe"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [[ "$EVENT_NAME" == "workflow_dispatch" && -n "$INPUT_VERSION" ]]; then
+            VER="$INPUT_VERSION"
+          elif [[ "$REF_TYPE" == "tag" ]]; then
+            VER="$REF_NAME"
+          else
+            VER="dev-${SHA:0:7}"
+          fi
+          echo "value=${VER}" >> "$GITHUB_OUTPUT"
+
+      - name: Download web bundle artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: webdist
+          path: webdist
+
+      - name: Verify staged web assets
+        run: test -f webdist/index.html
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Cross-compile single binary
+        env:
+          CGO_ENABLED: "0"
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          VERSION: ${{ steps.version.outputs.value }}
+          EXT: ${{ matrix.ext }}
+        run: |
+          mkdir -p staging
+          go build \
+            -trimpath \
+            -ldflags="-s -w -X main.version=${VERSION}" \
+            -o "staging/trektrack${EXT}" \
+            ./cmd/trektrack
+          cp LICENSE README.md staging/
+
+      - name: Package release archive
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          ARCHIVE: ${{ matrix.archive }}
+        run: |
+          mkdir -p release-assets
+          NAME="trektrack_${VERSION}_${GOOS}_${GOARCH}"
+          if [[ "$ARCHIVE" == "zip" ]]; then
+            (cd staging && zip -qr "../release-assets/${NAME}.zip" .)
+          else
+            tar -czf "release-assets/${NAME}.tar.gz" -C staging .
+          fi
+          ls -lh release-assets/
+
+      - name: Upload platform release archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: release-assets/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    needs: build-binaries
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - name: Download all platform archives
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: release-assets
+
+      - name: Generate SHA-256 checksums
+        working-directory: release-assets
+        run: |
+          sha256sum trektrack_* > checksums.txt
+          cat checksums.txt
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          EXTRA_FLAGS=()
+          if [[ "$TAG_NAME" == *-* ]]; then
+            EXTRA_FLAGS+=(--prerelease)
+          fi
+          gh release create "$TAG_NAME" release-assets/* \
+            --title "TrekTrack ${TAG_NAME}" \
+            --generate-notes \
+            "${EXTRA_FLAGS[@]}"
