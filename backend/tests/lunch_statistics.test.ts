@@ -13,31 +13,31 @@ describe("member_lunch_statistics and lunch_totals views", () => {
   beforeAll(async () => {
     pb = await startTestPocketBase();
     admin = await pb.seedMember({
-      email: "anna@mett.nl",
+      email: "anna@example.com",
       password: "Password123!",
       name: "Anna Admin",
       role: "admin",
     });
     bram = await pb.seedMember({
-      email: "bram@mett.nl",
+      email: "bram@example.com",
       password: "Password123!",
       name: "Bram Bakker",
       role: "member",
     });
     clara = await pb.seedMember({
-      email: "clara@mett.nl",
+      email: "clara@example.com",
       password: "Password123!",
       name: "Clara Copier",
       role: "member",
     });
     daan = await pb.seedMember({
-      email: "daan@mett.nl",
+      email: "daan@example.com",
       password: "Password123!",
       name: "Daan Dekker",
       role: "member",
     });
-    adminToken = (await pb.authMember("anna@mett.nl", "Password123!")).token;
-    bramToken = (await pb.authMember("bram@mett.nl", "Password123!")).token;
+    adminToken = (await pb.authMember("anna@example.com", "Password123!")).token;
+    bramToken = (await pb.authMember("bram@example.com", "Password123!")).token;
   });
 
   afterAll(async () => {
@@ -77,7 +77,7 @@ describe("member_lunch_statistics and lunch_totals views", () => {
     expect(annaRow).toMatchObject({
       id: admin.id,
       name: "Anna Admin",
-      email: "anna@mett.nl",
+      email: "anna@example.com",
       role: "admin",
       archived: false,
       times_paid: 0,

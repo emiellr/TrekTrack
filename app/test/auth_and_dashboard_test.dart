@@ -11,21 +11,21 @@ void main() {
   final anna = Member(
     id: 'm1',
     name: 'Anna Admin',
-    email: 'anna@mett.nl',
+    email: 'anna@example.com',
     role: MemberRole.admin,
     balanceCents: 0,
   );
   final bram = Member(
     id: 'm2',
     name: 'Bram Bakker',
-    email: 'bram@mett.nl',
+    email: 'bram@example.com',
     role: MemberRole.member,
     balanceCents: 0,
   );
   final oud = Member(
     id: 'm3',
     name: 'Oud Collega',
-    email: 'oud@mett.nl',
+    email: 'oud@example.com',
     role: MemberRole.member,
     archived: true,
     balanceCents: 0,
@@ -36,7 +36,7 @@ void main() {
     (tester) async {
       final repo = InMemoryTrekTrackRepository(
         members: [anna, bram],
-        passwordsByEmail: {'bram@mett.nl': 'geheim123'},
+        passwordsByEmail: {'bram@example.com': 'geheim123'},
       );
 
       await tester.pumpWidget(
@@ -48,11 +48,12 @@ void main() {
       await tester.pumpAndSettle();
 
       // Redirected to Dutch login screen (no self-registration)
+      expect(find.text('Log in met je account'), findsOneWidget);
       expect(find.text('Inloggen'), findsWidgets);
       expect(find.text('Registreren'), findsNothing);
 
       // Invalid credentials show Dutch error
-      await tester.enterText(find.byKey(const Key('login-email')), 'bram@mett.nl');
+      await tester.enterText(find.byKey(const Key('login-email')), 'bram@example.com');
       await tester.enterText(find.byKey(const Key('login-password')), 'fout');
       await tester.tap(find.byKey(const Key('login-submit')));
       await tester.pumpAndSettle();

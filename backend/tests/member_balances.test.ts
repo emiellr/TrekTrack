@@ -14,7 +14,7 @@ describe("member_balances view", () => {
 
   test("unauthenticated visitors cannot read member balances", async () => {
     await pb.seedMember({
-      email: "emma@mett.nl",
+      email: "emma@example.com",
       password: "Password123!",
       name: "Emma",
       role: "member",
@@ -27,26 +27,26 @@ describe("member_balances view", () => {
 
   test("authenticated member can list active members with 0 balance_cents", async () => {
     await pb.seedMember({
-      email: "finn@mett.nl",
+      email: "finn@example.com",
       password: "Password123!",
       name: "Finn",
       role: "member",
     });
     await pb.seedMember({
-      email: "gerda@mett.nl",
+      email: "gerda@example.com",
       password: "Password123!",
       name: "Gerda",
       role: "admin",
     });
     await pb.seedMember({
-      email: "oud@mett.nl",
+      email: "oud@example.com",
       password: "Password123!",
       name: "Oud Collega",
       role: "member",
       archived: true,
     });
 
-    const auth = await pb.authMember("finn@mett.nl", "Password123!");
+    const auth = await pb.authMember("finn@example.com", "Password123!");
     const res = await pb.api(
       "/api/collections/member_balances/records?filter=(archived=false)&sort=balance_cents,name",
       { token: auth.token }
@@ -62,6 +62,6 @@ describe("member_balances view", () => {
     expect(finn.balance_cents).toBe(0);
     expect(finn.role).toBe("member");
     expect(finn.archived).toBe(false);
-    expect(finn.email).toBe("finn@mett.nl");
+    expect(finn.email).toBe("finn@example.com");
   });
 });

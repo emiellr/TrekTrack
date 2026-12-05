@@ -1,13 +1,13 @@
 # TrekTrack
 
-TrekTrack is Mett's internal web app for tracking shared daily Albert Heijn lunch runs, maintaining fair rotating payment balances, and separating claimable office fruit expenses.
+TrekTrack is an internal web app for tracking shared daily Albert Heijn lunch runs, maintaining fair rotating payment balances, and separating claimable office fruit expenses.
 
 ## Language
 
 ### People & Roles
 
 **Member**:
-A Mett employee with an account in TrekTrack who can join lunch runs and holds a Lunch Balance.
+A team member with an account in TrekTrack who can join lunch runs and holds a Lunch Balance.
 _Avoid_: User, employee, person
 
 **Admin**:
@@ -49,7 +49,7 @@ The portion of a Receipt's Lunch Total remaining after subtracting all Personal 
 _Avoid_: Base lunch, equal split
 
 **Fruit Total**:
-The portion of a Receipt spent on office fruit, excluded from Lunch Balances and tracked for reimbursement by Mett.
+The portion of a Receipt spent on office fruit, excluded from Lunch Balances and tracked for reimbursement by the company.
 _Avoid_: Office expense, company cost
 
 **Receipt Item**:
@@ -67,5 +67,5 @@ A manual balance adjustment outside of a Receipt, used to record opening balance
 _Avoid_: Correction, Tikkie, transfer, payout
 
 **Fruit Reimbursement**:
-The claimable Fruit Total owed by Mett to a Receipt's Payer, tracked with status `open` or `reimbursed`.
+The claimable Fruit Total owed by the company to a Receipt's Payer, tracked with status `open` or `reimbursed`.
 _Avoid_: Fruit declaration, expense claim, refund
