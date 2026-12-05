@@ -129,11 +129,14 @@ final StreamProvider<int> balanceChangesProvider = StreamProvider<int>((ref) {
   return repository.watchBalanceChanges().map((_) => ++tick);
 });
 
-final FutureProvider<List<Member>> activeMembersProvider =
-    FutureProvider<List<Member>>((ref) async {
+Future<T> _authenticatedLiveQuery<T>(
+  Ref ref, {
+  required T unauthenticatedValue,
+  required Future<T> Function(TrekTrackRepository repository) fetch,
+}) async {
   final auth = ref.watch(authStateProvider);
   if (auth.status != AuthStatus.authenticated) {
-    return const [];
+    return unauthenticatedValue;
   }
   ref.listen<AsyncValue<int>>(balanceChangesProvider, (_, next) {
     if (next is AsyncData<int>) {
@@ -141,123 +144,93 @@ final FutureProvider<List<Member>> activeMembersProvider =
     }
   });
   final repository = ref.watch(trekTrackRepositoryProvider);
-  final members = await repository.listActiveMembers();
-  final sorted = List<Member>.from(members)..sort(compareMembersForPayerTurn);
-  return sorted;
+  return fetch(repository);
+}
+
+final FutureProvider<List<Member>> activeMembersProvider =
+    FutureProvider<List<Member>>((ref) {
+  return _authenticatedLiveQuery(
+    ref,
+    unauthenticatedValue: const [],
+    fetch: (repository) async {
+      final members = await repository.listActiveMembers();
+      return List<Member>.from(members)..sort(compareMembersForPayerTurn);
+    },
+  );
 });
 
 final FutureProvider<List<Member>> allMembersProvider =
-    FutureProvider<List<Member>>((ref) async {
-  final auth = ref.watch(authStateProvider);
-  if (auth.status != AuthStatus.authenticated) {
-    return const [];
-  }
-  ref.listen<AsyncValue<int>>(balanceChangesProvider, (_, next) {
-    if (next is AsyncData<int>) {
-      ref.invalidateSelf();
-    }
-  });
-  final repository = ref.watch(trekTrackRepositoryProvider);
-  final members = await repository.listAllMembers();
-  final sorted = List<Member>.from(members)
-    ..sort((a, b) {
-      if (a.archived != b.archived) return a.archived ? 1 : -1;
-      final nameCmp = a.name.toLowerCase().compareTo(b.name.toLowerCase());
-      return nameCmp != 0 ? nameCmp : a.id.compareTo(b.id);
-    });
-  return sorted;
+    FutureProvider<List<Member>>((ref) {
+  return _authenticatedLiveQuery(
+    ref,
+    unauthenticatedValue: const [],
+    fetch: (repository) async {
+      final members = await repository.listAllMembers();
+      return List<Member>.from(members)
+        ..sort((a, b) {
+          if (a.archived != b.archived) return a.archived ? 1 : -1;
+          final nameCmp = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+          return nameCmp != 0 ? nameCmp : a.id.compareTo(b.id);
+        });
+    },
+  );
 });
 
 final FutureProvider<List<Receipt>> receiptsProvider =
-    FutureProvider<List<Receipt>>((ref) async {
-  final auth = ref.watch(authStateProvider);
-  if (auth.status != AuthStatus.authenticated) {
-    return const [];
-  }
-  ref.listen<AsyncValue<int>>(balanceChangesProvider, (_, next) {
-    if (next is AsyncData<int>) {
-      ref.invalidateSelf();
-    }
-  });
-  final repository = ref.watch(trekTrackRepositoryProvider);
-  return repository.listReceipts();
+    FutureProvider<List<Receipt>>((ref) {
+  return _authenticatedLiveQuery(
+    ref,
+    unauthenticatedValue: const [],
+    fetch: (repository) => repository.listReceipts(),
+  );
 });
 
 final receiptDetailProvider =
-    FutureProvider.family<Receipt?, String>((ref, receiptId) async {
-  final auth = ref.watch(authStateProvider);
-  if (auth.status != AuthStatus.authenticated) {
-    return null;
-  }
-  ref.listen<AsyncValue<int>>(balanceChangesProvider, (_, next) {
-    if (next is AsyncData<int>) {
-      ref.invalidateSelf();
-    }
-  });
-  final repository = ref.watch(trekTrackRepositoryProvider);
-  return repository.getReceipt(receiptId);
+    FutureProvider.family<Receipt?, String>((ref, receiptId) {
+  return _authenticatedLiveQuery(
+    ref,
+    unauthenticatedValue: null,
+    fetch: (repository) => repository.getReceipt(receiptId),
+  );
 });
 
 final FutureProvider<List<Settlement>> settlementsProvider =
-    FutureProvider<List<Settlement>>((ref) async {
-  final auth = ref.watch(authStateProvider);
-  if (auth.status != AuthStatus.authenticated) {
-    return const [];
-  }
-  ref.listen<AsyncValue<int>>(balanceChangesProvider, (_, next) {
-    if (next is AsyncData<int>) {
-      ref.invalidateSelf();
-    }
-  });
-  final repository = ref.watch(trekTrackRepositoryProvider);
-  return repository.listSettlements();
+    FutureProvider<List<Settlement>>((ref) {
+  return _authenticatedLiveQuery(
+    ref,
+    unauthenticatedValue: const [],
+    fetch: (repository) => repository.listSettlements(),
+  );
 });
 
 final monthlyFruitSummariesProvider =
-    FutureProvider.family<List<MonthlyFruitSummary>, MonthKey>(
-        (ref, month) async {
-  final auth = ref.watch(authStateProvider);
-  if (auth.status != AuthStatus.authenticated) {
-    return const [];
-  }
-  ref.listen<AsyncValue<int>>(balanceChangesProvider, (_, next) {
-    if (next is AsyncData<int>) {
-      ref.invalidateSelf();
-    }
-  });
-  final repository = ref.watch(trekTrackRepositoryProvider);
-  return repository.listMonthlyFruitSummaries(month);
+    FutureProvider.family<List<MonthlyFruitSummary>, MonthKey>((ref, month) {
+  return _authenticatedLiveQuery(
+    ref,
+    unauthenticatedValue: const [],
+    fetch: (repository) => repository.listMonthlyFruitSummaries(month),
+  );
 });
 
 final monthlyFruitReceiptsProvider =
-    FutureProvider.family<List<Receipt>, MonthKey>((ref, month) async {
-  final auth = ref.watch(authStateProvider);
-  if (auth.status != AuthStatus.authenticated) {
-    return const [];
-  }
-  ref.listen<AsyncValue<int>>(balanceChangesProvider, (_, next) {
-    if (next is AsyncData<int>) {
-      ref.invalidateSelf();
-    }
-  });
-  final repository = ref.watch(trekTrackRepositoryProvider);
-  final receipts = await repository.listReceipts(month: month);
-  return receipts.where((r) => r.fruitCents > 0).toList();
+    FutureProvider.family<List<Receipt>, MonthKey>((ref, month) {
+  return _authenticatedLiveQuery(
+    ref,
+    unauthenticatedValue: const [],
+    fetch: (repository) async {
+      final receipts = await repository.listReceipts(month: month);
+      return receipts.where((r) => r.fruitCents > 0).toList();
+    },
+  );
 });
 
 final FutureProvider<LunchStatistics> lunchStatisticsProvider =
-    FutureProvider<LunchStatistics>((ref) async {
-  final auth = ref.watch(authStateProvider);
-  if (auth.status != AuthStatus.authenticated) {
-    return const LunchStatistics.empty();
-  }
-  ref.listen<AsyncValue<int>>(balanceChangesProvider, (_, next) {
-    if (next is AsyncData<int>) {
-      ref.invalidateSelf();
-    }
-  });
-  final repository = ref.watch(trekTrackRepositoryProvider);
-  return repository.getLunchStatistics();
+    FutureProvider<LunchStatistics>((ref) {
+  return _authenticatedLiveQuery(
+    ref,
+    unauthenticatedValue: const LunchStatistics.empty(),
+    fetch: (repository) => repository.getLunchStatistics(),
+  );
 });
 
 class ThemeModeController extends StateNotifier<ThemeMode> {
