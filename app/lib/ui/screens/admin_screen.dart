@@ -7,6 +7,7 @@ import '../../domain/currency.dart';
 import '../../domain/member.dart';
 import '../../domain/settlement.dart';
 import '../../state/providers.dart';
+import '../../theme/app_theme.dart';
 import '../widgets/settlements_list_section.dart';
 
 class AdminScreen extends ConsumerStatefulWidget {
@@ -103,6 +104,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.editorialPalette;
     final auth = ref.watch(authStateProvider);
     final currentMemberId = auth.member?.id;
 
@@ -111,9 +113,26 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
       child: Column(
         children: [
           Material(
-            color: theme.colorScheme.surface,
-            child: const TabBar(
-              tabs: [
+            color: palette.surface,
+            elevation: 0,
+            child: TabBar(
+              labelColor: palette.ink,
+              unselectedLabelColor: palette.inkMuted,
+              indicatorColor: palette.ink,
+              indicatorWeight: 2.5,
+              dividerColor: palette.border,
+              dividerHeight: 1,
+              splashFactory: NoSplash.splashFactory,
+              overlayColor: WidgetStatePropertyAll<Color>(
+                palette.ink.withValues(alpha: 0.05),
+              ),
+              labelStyle: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+              unselectedLabelStyle: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w500,
+              ),
+              tabs: const [
                 Tab(
                   key: Key('admin-tab-members'),
                   icon: Icon(Icons.group_outlined),
@@ -143,6 +162,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
   Widget _buildMembersTab(BuildContext context, String? currentMemberId) {
     final membersAsync = ref.watch(allMembersProvider);
     final theme = Theme.of(context);
+    final palette = context.editorialPalette;
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -157,11 +177,11 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
             Text(
               'Kan leden niet laden.',
               style: theme.textTheme.titleMedium?.copyWith(
-                color: theme.colorScheme.error,
+                color: palette.negative.ink,
               ),
             ),
             const SizedBox(height: 12),
-            FilledButton.tonal(
+            OutlinedButton(
               onPressed: () => ref.invalidate(allMembersProvider),
               child: const Text('Opnieuw proberen'),
             ),
@@ -217,7 +237,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                         Text(
                           'Gearchiveerde leden (${archivedMembers.length})',
                           style: theme.textTheme.titleMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                            color: palette.inkMuted,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -262,29 +282,55 @@ class _MemberManagementCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.editorialPalette;
     final balanceColor = member.balanceCents < 0
-        ? theme.colorScheme.error
+        ? palette.negative.ink
         : member.balanceCents > 0
-            ? theme.colorScheme.primary
-            : theme.colorScheme.onSurface;
+            ? palette.positive.ink
+            : palette.ink;
+    final avatarBg = member.archived
+        ? palette.surfaceSubtle
+        : member.isAdmin
+            ? palette.lavender.surface
+            : palette.warmCream;
+    final avatarBorder = member.archived
+        ? palette.border
+        : member.isAdmin
+            ? palette.lavender.mid
+            : palette.borderWarm;
+    final avatarFg = member.archived
+        ? palette.inkMuted
+        : member.isAdmin
+            ? palette.lavender.ink
+            : palette.ink;
 
     return Card(
       key: Key('admin-member-tile-${member.id}'),
+      elevation: 0,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                CircleAvatar(
-                  backgroundColor: member.archived
-                      ? theme.colorScheme.surfaceContainerHighest
-                      : null,
+                Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: avatarBg,
+                    border: Border.all(color: avatarBorder, width: 1),
+                  ),
                   child: Text(
                     member.name.isNotEmpty
                         ? member.name.characters.first.toUpperCase()
                         : '?',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: avatarFg,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -299,33 +345,36 @@ class _MemberManagementCard extends StatelessWidget {
                         children: [
                           Text(
                             member.name,
-                            style: theme.textTheme.titleMedium,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: palette.ink,
+                            ),
                           ),
                           if (isCurrentUser)
                             Text(
                               '(jij)',
                               style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
+                                color: palette.inkMuted,
                               ),
                             ),
-                          Chip(
-                            label: Text(
-                              member.isAdmin ? 'Beheerder' : 'Lid',
-                              style: theme.textTheme.labelSmall,
-                            ),
-                            visualDensity: VisualDensity.compact,
-                            padding: EdgeInsets.zero,
+                          _EditorialBadgePill(
+                            label: member.isAdmin ? 'Beheerder' : 'Lid',
+                            backgroundColor: member.isAdmin
+                                ? palette.lavender.surface
+                                : palette.surfaceSubtle,
+                            borderColor: member.isAdmin
+                                ? palette.lavender.mid
+                                : palette.border,
+                            foregroundColor: member.isAdmin
+                                ? palette.lavender.ink
+                                : palette.inkMuted,
                           ),
                           if (member.archived)
-                            Chip(
-                              label: Text(
-                                'Gearchiveerd',
-                                style: theme.textTheme.labelSmall,
-                              ),
-                              visualDensity: VisualDensity.compact,
-                              padding: EdgeInsets.zero,
-                              backgroundColor:
-                                  theme.colorScheme.surfaceContainerHighest,
+                            _EditorialBadgePill(
+                              label: 'Gearchiveerd',
+                              backgroundColor: palette.amber.surface,
+                              borderColor: palette.amber.mid,
+                              foregroundColor: palette.amber.ink,
                             ),
                         ],
                       ),
@@ -333,25 +382,28 @@ class _MemberManagementCard extends StatelessWidget {
                       Text(
                         member.email,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                          color: palette.inkMuted,
                         ),
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
                 Text(
                   formatEuro(member.balanceCents),
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: balanceColor,
-                    fontWeight: FontWeight.w600,
+                  style: AppTypography.tabularCurrency(
+                    theme.textTheme.titleMedium?.copyWith(
+                      color: balanceColor,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Wrap(
               spacing: 8,
-              runSpacing: 4,
+              runSpacing: 8,
               children: [
                 OutlinedButton.icon(
                   key: Key('admin-toggle-role-${member.id}'),
@@ -380,6 +432,40 @@ class _MemberManagementCard extends StatelessWidget {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EditorialBadgePill extends StatelessWidget {
+  const _EditorialBadgePill({
+    required this.label,
+    required this.backgroundColor,
+    required this.borderColor,
+    required this.foregroundColor,
+  });
+
+  final String label;
+  final Color backgroundColor;
+  final Color borderColor;
+  final Color foregroundColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: borderColor, width: 1),
+      ),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: foregroundColor,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
@@ -464,8 +550,15 @@ class _CreateMemberDialogState extends ConsumerState<_CreateMemberDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.editorialPalette;
 
     return AlertDialog(
+      elevation: 0,
+      backgroundColor: palette.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.dialogRadius),
+        side: BorderSide(color: palette.border, width: 1),
+      ),
       title: const Text('Nieuw lid toevoegen'),
       content: SingleChildScrollView(
         child: SizedBox(
@@ -475,11 +568,20 @@ class _CreateMemberDialogState extends ConsumerState<_CreateMemberDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (_error != null) ...[
-                Text(
-                  _error!,
-                  key: const Key('admin-member-error'),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.error,
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: palette.negative.surface,
+                    borderRadius: BorderRadius.circular(AppTheme.inputRadius),
+                    border: Border.all(color: palette.negative.mid, width: 1),
+                  ),
+                  child: Text(
+                    _error!,
+                    key: const Key('admin-member-error'),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: palette.negative.ink,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -490,7 +592,6 @@ class _CreateMemberDialogState extends ConsumerState<_CreateMemberDialog> {
                 enabled: !_isSubmitting,
                 decoration: const InputDecoration(
                   labelText: 'Naam',
-                  border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 12),
@@ -501,7 +602,6 @@ class _CreateMemberDialogState extends ConsumerState<_CreateMemberDialog> {
                 keyboardType: TextInputType.emailAddress,
                 decoration: const InputDecoration(
                   labelText: 'E-mailadres',
-                  border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 12),
@@ -513,16 +613,15 @@ class _CreateMemberDialogState extends ConsumerState<_CreateMemberDialog> {
                 decoration: const InputDecoration(
                   labelText: 'Tijdelijk wachtwoord',
                   helperText: 'Minimaal 8 tekens',
-                  border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<MemberRole>(
                 key: const Key('admin-member-role-dropdown'),
                 initialValue: _role,
+                dropdownColor: palette.surface,
                 decoration: const InputDecoration(
                   labelText: 'Rol',
-                  border: OutlineInputBorder(),
                 ),
                 items: const [
                   DropdownMenuItem(
@@ -686,6 +785,7 @@ class _SettlementsAdminTabState extends ConsumerState<_SettlementsAdminTab> {
     final membersAsync = ref.watch(allMembersProvider);
     final settlementsAsync = ref.watch(settlementsProvider);
     final theme = Theme.of(context);
+    final palette = context.editorialPalette;
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -704,11 +804,11 @@ class _SettlementsAdminTabState extends ConsumerState<_SettlementsAdminTab> {
             Text(
               'Kan leden niet laden.',
               style: theme.textTheme.titleMedium?.copyWith(
-                color: theme.colorScheme.error,
+                color: palette.negative.ink,
               ),
             ),
             const SizedBox(height: 12),
-            FilledButton.tonal(
+            OutlinedButton(
               onPressed: () => ref.invalidate(allMembersProvider),
               child: const Text('Opnieuw proberen'),
             ),
@@ -732,8 +832,9 @@ class _SettlementsAdminTabState extends ConsumerState<_SettlementsAdminTab> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Card(
+                        elevation: 0,
                         child: Padding(
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(20),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -745,23 +846,29 @@ class _SettlementsAdminTabState extends ConsumerState<_SettlementsAdminTab> {
                               Text(
                                 'Gebruik een positief bedrag om het saldo te verhogen of een negatief bedrag om het saldo te verlagen.',
                                 style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
+                                  color: palette.inkMuted,
                                 ),
                               ),
                               const SizedBox(height: 16),
                               if (_error != null) ...[
-                                Card(
-                                  color: theme.colorScheme.errorContainer,
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(12),
-                                    child: Text(
-                                      _error!,
-                                      key: const Key('settlement-error'),
-                                      style:
-                                          theme.textTheme.bodyMedium?.copyWith(
-                                        color:
-                                            theme.colorScheme.onErrorContainer,
-                                      ),
+                                Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: palette.negative.surface,
+                                    borderRadius: BorderRadius.circular(
+                                      AppTheme.inputRadius,
+                                    ),
+                                    border: Border.all(
+                                      color: palette.negative.mid,
+                                      width: 1,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    _error!,
+                                    key: const Key('settlement-error'),
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: palette.negative.ink,
+                                      fontWeight: FontWeight.w500,
                                     ),
                                   ),
                                 ),
@@ -770,9 +877,9 @@ class _SettlementsAdminTabState extends ConsumerState<_SettlementsAdminTab> {
                               DropdownButtonFormField<String>(
                                 key: const Key('settlement-member-dropdown'),
                                 initialValue: _selectedMemberId,
+                                dropdownColor: palette.surface,
                                 decoration: const InputDecoration(
                                   labelText: 'Lid',
-                                  border: OutlineInputBorder(),
                                   prefixIcon: Icon(Icons.person_outline),
                                 ),
                                 items: [
@@ -795,6 +902,9 @@ class _SettlementsAdminTabState extends ConsumerState<_SettlementsAdminTab> {
                                 key: const Key('settlement-amount-input'),
                                 controller: _amountController,
                                 enabled: !_isSubmitting,
+                                style: AppTypography.tabularCurrency(
+                                  theme.textTheme.bodyLarge,
+                                ),
                                 keyboardType:
                                     const TextInputType.numberWithOptions(
                                   decimal: true,
@@ -809,23 +919,26 @@ class _SettlementsAdminTabState extends ConsumerState<_SettlementsAdminTab> {
                                   labelText: 'Bedrag',
                                   hintText: '+12,50 of -5,00',
                                   prefixText: '€ ',
-                                  border: OutlineInputBorder(),
                                 ),
                               ),
                               const SizedBox(height: 12),
                               InkWell(
                                 key: const Key('settlement-date-field'),
                                 onTap: _isSubmitting ? null : _pickDate,
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(
+                                  AppTheme.inputRadius,
+                                ),
                                 child: InputDecorator(
                                   decoration: const InputDecoration(
                                     labelText: 'Datum',
-                                    border: OutlineInputBorder(),
                                     prefixIcon:
                                         Icon(Icons.calendar_today_outlined),
                                   ),
                                   child: Text(
                                     _nlDateFormat.format(_selectedDate),
+                                    style: AppTypography.tabularCurrency(
+                                      theme.textTheme.bodyLarge,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -838,7 +951,6 @@ class _SettlementsAdminTabState extends ConsumerState<_SettlementsAdminTab> {
                                   labelText: 'Reden / notitie',
                                   hintText:
                                       'Bijv. Beginsaldo of uitdiensttreding',
-                                  border: OutlineInputBorder(),
                                 ),
                               ),
                               const SizedBox(height: 16),
@@ -878,7 +990,7 @@ class _SettlementsAdminTabState extends ConsumerState<_SettlementsAdminTab> {
                         error: (_, _) => Text(
                           'Kan verrekeningen niet laden.',
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.error,
+                            color: palette.negative.ink,
                           ),
                         ),
                         data: (settlements) => SettlementsListSection(
