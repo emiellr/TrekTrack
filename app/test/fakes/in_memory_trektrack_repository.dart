@@ -5,6 +5,7 @@ import 'package:trektrack/domain/fruit_reimbursement.dart';
 import 'package:trektrack/domain/lunch_statistics.dart';
 import 'package:trektrack/domain/member.dart';
 import 'package:trektrack/domain/month_key.dart';
+import 'package:trektrack/domain/payer_selection.dart';
 import 'package:trektrack/domain/receipt.dart';
 import 'package:trektrack/domain/settlement.dart';
 
@@ -88,12 +89,7 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
       throw const AuthException('Niet ingelogd.');
     }
     final active = _members.where((m) => !m.archived).toList()
-      ..sort((a, b) {
-        final cmp = a.balanceCents.compareTo(b.balanceCents);
-        if (cmp != 0) return cmp;
-        final nameCmp = a.name.toLowerCase().compareTo(b.name.toLowerCase());
-        return nameCmp != 0 ? nameCmp : a.id.compareTo(b.id);
-      });
+      ..sort(compareMembersForPayerTurn);
     return active;
   }
 
@@ -259,18 +255,11 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
       );
     }
 
-    final participants = input.lunchCents > 0
-        ? <ReceiptParticipant>[
-            for (var i = 0; i < split.shares.length; i++)
-              ReceiptParticipant(
-                id: '${receiptId}_p$i',
-                receiptId: receiptId,
-                memberId: split.shares[i].memberId,
-                personalExtraCents: split.shares[i].personalExtraCents,
-                shareCents: split.shares[i].totalShareCents,
-              ),
-          ]
-        : const <ReceiptParticipant>[];
+    final participants = _participantsFromSplit(
+      receiptId: receiptId,
+      lunchCents: input.lunchCents,
+      split: split,
+    );
 
     // Apply Lunch Balance delta (+lunchCents for payer, -shareCents for participants; fruit excluded).
     _members[payerIndex] = _members[payerIndex].copyWith(
@@ -413,49 +402,17 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
       }
     }
 
-    if (input.lunchCents > 0 && uniqueIds.isEmpty) {
-      throw const ReceiptException(
-        'Selecteer minimaal één deelnemer bij een lunchbedrag groter dan € 0,00.',
-      );
-    }
+    final split = calculateLunchSplit(
+      lunchCents: input.lunchCents,
+      participantIds: uniqueIds,
+      personalExtrasByMemberId: input.personalExtrasByMemberId,
+    );
 
-    final sortedIds = uniqueIds.toList()..sort();
-    var totalPersonalExtras = 0;
-    for (final pid in sortedIds) {
-      final extra = input.personalExtrasByMemberId[pid] ?? 0;
-      if (extra < 0) {
-        throw const ReceiptException(
-          'Persoonlijke extra mag niet negatief zijn.',
-        );
-      }
-      totalPersonalExtras += extra;
-    }
-    if (totalPersonalExtras > input.lunchCents) {
-      throw const ReceiptException(
-        "Persoonlijke extra's mogen samen niet hoger zijn dan het lunchbedrag.",
-      );
-    }
-
-    final participants = <ReceiptParticipant>[];
-    if (input.lunchCents > 0 && sortedIds.isNotEmpty) {
-      final sharedPool = input.lunchCents - totalPersonalExtras;
-      final baseShare = sharedPool ~/ sortedIds.length;
-      final remainder = sharedPool % sortedIds.length;
-      for (var i = 0; i < sortedIds.length; i++) {
-        final pid = sortedIds[i];
-        final extra = input.personalExtrasByMemberId[pid] ?? 0;
-        final share = baseShare + (i < remainder ? 1 : 0) + extra;
-        participants.add(
-          ReceiptParticipant(
-            id: '${id}_p$i',
-            receiptId: id,
-            memberId: pid,
-            personalExtraCents: extra,
-            shareCents: share,
-          ),
-        );
-      }
-    }
+    final participants = _participantsFromSplit(
+      receiptId: id,
+      lunchCents: input.lunchCents,
+      split: split,
+    );
 
     final nextItems = input.items == null
         ? existing.items
@@ -573,6 +530,24 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
       _balanceChangesController.add(null);
     }
     return updated;
+  }
+
+  List<ReceiptParticipant> _participantsFromSplit({
+    required String receiptId,
+    required int lunchCents,
+    required LunchSplitPreview split,
+  }) {
+    if (lunchCents <= 0) return const <ReceiptParticipant>[];
+    return [
+      for (var i = 0; i < split.shares.length; i++)
+        ReceiptParticipant(
+          id: '${receiptId}_p$i',
+          receiptId: receiptId,
+          memberId: split.shares[i].memberId,
+          personalExtraCents: split.shares[i].personalExtraCents,
+          shareCents: split.shares[i].totalShareCents,
+        ),
+    ];
   }
 
   void _assertCanModifyReceipt(Receipt existing) {
