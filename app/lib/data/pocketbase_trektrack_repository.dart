@@ -7,6 +7,7 @@ import 'package:pocketbase/pocketbase.dart';
 import '../domain/fruit_reimbursement.dart';
 import '../domain/lunch_statistics.dart';
 import '../domain/member.dart';
+import '../domain/month_key.dart';
 import '../domain/receipt.dart';
 import '../domain/settlement.dart';
 import 'trektrack_repository.dart';
@@ -205,15 +206,15 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
 
   @override
   Future<List<Receipt>> listReceipts({
-    String? month,
+    MonthKey? month,
     String? payerId,
   }) async {
     final filters = <String>[];
-    if (month != null && month.isNotEmpty) {
-      final range = _monthFilterRange(month);
-      if (range != null) {
-        filters.add('date >= "${range.$1}" && date < "${range.$2}"');
-      }
+    if (month != null) {
+      filters.add(
+        'date >= "${_formatApiDateTime(month.firstDay)}" && '
+        'date < "${_formatApiDateTime(month.nextMonthFirstDay)}"',
+      );
     }
     if (payerId != null && payerId.isNotEmpty) {
       final escaped = payerId.replaceAll('"', '');
@@ -411,11 +412,10 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
 
   @override
   Future<List<MonthlyFruitSummary>> listMonthlyFruitSummaries(
-    String month,
+    MonthKey month,
   ) async {
-    final escapedMonth = month.replaceAll('"', '');
     final records = await _pb.collection('monthly_fruit_summary').getFullList(
-          filter: 'month = "$escapedMonth"',
+          filter: 'month = "$month"',
           sort: 'member_name,member',
         );
     return records.map(_monthlyFruitSummaryFromRecord).toList();
@@ -426,13 +426,13 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
     required ReceiptFruitStatus status,
     List<String>? receiptIds,
     String? memberId,
-    String? month,
+    MonthKey? month,
   }) async {
     final body = <String, dynamic>{
       'status': status.toApi(),
       'receipt_ids': ?receiptIds,
       'member': ?memberId,
-      'month': ?month,
+      'month': ?month?.toString(),
     };
 
     try {
@@ -462,7 +462,7 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
   MonthlyFruitSummary _monthlyFruitSummaryFromRecord(RecordModel record) {
     return MonthlyFruitSummary(
       id: record.id,
-      month: record.getStringValue('month'),
+      month: MonthKey.parse(record.getStringValue('month')),
       memberId: record.getStringValue('member'),
       memberName: record.getStringValue('member_name'),
       memberEmail: record.getStringValue('member_email'),
@@ -572,6 +572,10 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
     return '$y-$m-$d';
   }
 
+  String _formatApiDateTime(DateTime dateTime) {
+    return '${_formatApiDate(dateTime)} 00:00:00';
+  }
+
   Receipt _receiptFromApiPayload(Map<String, dynamic> payload) {
     final receiptJson =
         (payload['receipt'] as Map<String, dynamic>?) ?? payload;
@@ -645,23 +649,6 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
       participants: participants,
       items: items,
     );
-  }
-
-  (String, String)? _monthFilterRange(String month) {
-    final parts = month.split('-');
-    if (parts.length != 2) return null;
-    final year = int.tryParse(parts[0]);
-    final monthNum = int.tryParse(parts[1]);
-    if (year == null || monthNum == null || monthNum < 1 || monthNum > 12) {
-      return null;
-    }
-    final nextYear = monthNum == 12 ? year + 1 : year;
-    final nextMonth = monthNum == 12 ? 1 : monthNum + 1;
-    final start =
-        '${year.toString().padLeft(4, '0')}-${monthNum.toString().padLeft(2, '0')}-01 00:00:00';
-    final end =
-        '${nextYear.toString().padLeft(4, '0')}-${nextMonth.toString().padLeft(2, '0')}-01 00:00:00';
-    return (start, end);
   }
 
   Receipt _receiptFromRecord(RecordModel record) {

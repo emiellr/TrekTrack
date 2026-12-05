@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/currency.dart';
 import '../../domain/fruit_reimbursement.dart';
 import '../../domain/member.dart';
+import '../../domain/month_key.dart';
 import '../../domain/receipt.dart';
 import '../../state/providers.dart';
 
@@ -19,7 +20,7 @@ class FruitScreen extends ConsumerStatefulWidget {
 class _FruitScreenState extends ConsumerState<FruitScreen> {
   static final DateFormat _nlDateFormat = DateFormat('dd-MM-yyyy');
 
-  late String _selectedMonth;
+  late MonthKey _selectedMonth;
   final Set<String> _expandedMemberIds = <String>{};
   bool _isMutating = false;
   bool _isExporting = false;
@@ -28,14 +29,14 @@ class _FruitScreenState extends ConsumerState<FruitScreen> {
   void initState() {
     super.initState();
     final now = ref.read(nowProvider)();
-    _selectedMonth = monthKeyFromDate(now);
+    _selectedMonth = MonthKey.fromDate(now);
   }
 
-  List<String> _monthOptions(String currentMonth) {
-    final nowMonth = monthKeyFromDate(ref.read(nowProvider)());
-    final set = <String>{currentMonth, nowMonth};
+  List<MonthKey> _monthOptions(MonthKey currentMonth) {
+    final nowMonth = MonthKey.fromDate(ref.read(nowProvider)());
+    final set = <MonthKey>{currentMonth, nowMonth};
     for (var i = 0; i < 12; i++) {
-      set.add(shiftMonthKey(nowMonth, -i));
+      set.add(nowMonth.shift(-i));
     }
     final list = set.toList()..sort((a, b) => b.compareTo(a));
     return list;
@@ -57,7 +58,7 @@ class _FruitScreenState extends ConsumerState<FruitScreen> {
     required ReceiptFruitStatus status,
     List<String>? receiptIds,
     String? memberId,
-    String? month,
+    MonthKey? month,
   }) async {
     if (_isMutating) return;
     setState(() {
@@ -116,7 +117,7 @@ class _FruitScreenState extends ConsumerState<FruitScreen> {
   }
 
   Future<void> _exportCsv({
-    required String month,
+    required MonthKey month,
     required List<Receipt> receipts,
     required Map<String, Member> membersById,
     required List<MonthlyFruitSummary> summaries,
@@ -285,7 +286,7 @@ class _FruitScreenState extends ConsumerState<FruitScreen> {
                       icon: const Icon(Icons.chevron_left),
                       onPressed: () {
                         setState(() {
-                          _selectedMonth = shiftMonthKey(_selectedMonth, -1);
+                          _selectedMonth = _selectedMonth.shift(-1);
                           _expandedMemberIds.clear();
                         });
                       },
@@ -293,16 +294,16 @@ class _FruitScreenState extends ConsumerState<FruitScreen> {
                     Expanded(
                       child: Center(
                         child: DropdownButtonHideUnderline(
-                          child: DropdownButton<String>(
+                          child: DropdownButton<MonthKey>(
                             key: const Key('fruit-month-selector'),
                             value: month,
                             alignment: Alignment.center,
                             items: [
                               for (final option in monthOptions)
-                                DropdownMenuItem<String>(
+                                DropdownMenuItem<MonthKey>(
                                   value: option,
                                   child: Text(
-                                    formatDutchMonthName(option),
+                                    option.dutchName,
                                     style: theme.textTheme.titleMedium?.copyWith(
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -328,7 +329,7 @@ class _FruitScreenState extends ConsumerState<FruitScreen> {
                       icon: const Icon(Icons.chevron_right),
                       onPressed: () {
                         setState(() {
-                          _selectedMonth = shiftMonthKey(_selectedMonth, 1);
+                          _selectedMonth = _selectedMonth.shift(1);
                           _expandedMemberIds.clear();
                         });
                       },
@@ -450,7 +451,7 @@ class _FruitScreenState extends ConsumerState<FruitScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 40),
                         child: Center(
                           child: Text(
-                            'Geen fruitvergoedingen in ${formatDutchMonthName(month)}.',
+                            'Geen fruitvergoedingen in ${month.dutchName}.',
                             style: theme.textTheme.bodyLarge?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),

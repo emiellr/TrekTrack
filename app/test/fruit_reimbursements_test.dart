@@ -7,6 +7,7 @@ import 'package:trektrack/app.dart';
 import 'package:trektrack/data/file_downloader.dart';
 import 'package:trektrack/domain/fruit_reimbursement.dart';
 import 'package:trektrack/domain/member.dart';
+import 'package:trektrack/domain/month_key.dart';
 import 'package:trektrack/domain/receipt.dart';
 import 'package:trektrack/state/providers.dart';
 
@@ -106,7 +107,7 @@ void main() {
       ];
 
       final csv = buildFruitReimbursementsCsv(
-        month: '2026-12',
+        month: MonthKey(2026, 12),
         receipts: receipts,
         membersById: {
           anna.id: anna,
@@ -115,7 +116,10 @@ void main() {
         },
       );
 
-      expect(fruitReimbursementsCsvFilename('2026-12'), 'trektrack-fruit-2026-12.csv');
+      expect(
+        fruitReimbursementsCsvFilename(MonthKey(2026, 12)),
+        'trektrack-fruit-2026-12.csv',
+      );
       expect(
         csv,
         'Maand,Lid,E-mail,Datum,Fruitbedrag,Status,Referentie,Notitie\r\n'

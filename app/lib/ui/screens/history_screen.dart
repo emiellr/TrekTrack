@@ -5,40 +5,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/currency.dart';
 import '../../domain/member.dart';
+import '../../domain/month_key.dart';
 import '../../domain/receipt.dart';
 import '../../domain/settlement.dart';
 import '../../state/providers.dart';
 import '../widgets/settlements_list_section.dart';
-
-const List<String> _dutchMonthNames = [
-  'januari',
-  'februari',
-  'maart',
-  'april',
-  'mei',
-  'juni',
-  'juli',
-  'augustus',
-  'september',
-  'oktober',
-  'november',
-  'december',
-];
-
-String _monthKey(DateTime date) {
-  return '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}';
-}
-
-String formatDutchMonth(String monthKey) {
-  final parts = monthKey.split('-');
-  if (parts.length != 2) return monthKey;
-  final year = int.tryParse(parts[0]);
-  final month = int.tryParse(parts[1]);
-  if (year == null || month == null || month < 1 || month > 12) {
-    return monthKey;
-  }
-  return '${_dutchMonthNames[month - 1]} $year';
-}
 
 class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key});
@@ -48,7 +19,7 @@ class HistoryScreen extends ConsumerStatefulWidget {
 }
 
 class _HistoryScreenState extends ConsumerState<HistoryScreen> {
-  String? _selectedMonth;
+  MonthKey? _selectedMonth;
   String? _selectedPayerId;
 
   static final DateFormat _nlDateFormat = DateFormat('dd-MM-yyyy');
@@ -108,9 +79,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             ],
           ),
           data: (allReceipts) {
-            final availableMonths = <String>{
-              for (final r in allReceipts) _monthKey(r.date),
-              for (final s in allSettlements) _monthKey(s.date),
+            final availableMonths = <MonthKey>{
+              for (final r in allReceipts) MonthKey.fromDate(r.date),
+              for (final s in allSettlements) MonthKey.fromDate(s.date),
             }.toList()
               ..sort((a, b) => b.compareTo(a));
 
@@ -128,7 +99,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 : null;
 
             final filteredReceipts = allReceipts.where((r) {
-              if (activeMonth != null && _monthKey(r.date) != activeMonth) {
+              if (activeMonth != null && MonthKey.fromDate(r.date) != activeMonth) {
                 return false;
               }
               if (activePayerId != null && r.payerId != activePayerId) {
@@ -138,7 +109,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             }).toList();
 
             final filteredSettlements = allSettlements.where((s) {
-              if (activeMonth != null && _monthKey(s.date) != activeMonth) {
+              if (activeMonth != null && MonthKey.fromDate(s.date) != activeMonth) {
                 return false;
               }
               if (activePayerId != null && s.memberId != activePayerId) {
@@ -170,19 +141,19 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           ),
                         ),
                         child: DropdownButtonHideUnderline(
-                          child: DropdownButton<String?>(
+                          child: DropdownButton<MonthKey?>(
                             key: const Key('history-month-filter'),
                             isExpanded: true,
                             value: activeMonth,
                             items: [
-                              const DropdownMenuItem<String?>(
+                              const DropdownMenuItem<MonthKey?>(
                                 value: null,
                                 child: Text('Alle maanden'),
                               ),
                               for (final m in availableMonths)
-                                DropdownMenuItem<String?>(
+                                DropdownMenuItem<MonthKey?>(
                                   value: m,
-                                  child: Text(formatDutchMonth(m)),
+                                  child: Text(m.dutchName),
                                 ),
                             ],
                             onChanged: (value) {

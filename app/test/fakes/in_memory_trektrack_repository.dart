@@ -4,6 +4,7 @@ import 'package:trektrack/data/trektrack_repository.dart';
 import 'package:trektrack/domain/fruit_reimbursement.dart';
 import 'package:trektrack/domain/lunch_statistics.dart';
 import 'package:trektrack/domain/member.dart';
+import 'package:trektrack/domain/month_key.dart';
 import 'package:trektrack/domain/receipt.dart';
 import 'package:trektrack/domain/settlement.dart';
 
@@ -315,17 +316,15 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
 
   @override
   Future<List<Receipt>> listReceipts({
-    String? month,
+    MonthKey? month,
     String? payerId,
   }) async {
     if (_currentMember == null) {
       throw const AuthException('Niet ingelogd.');
     }
     final filtered = _receipts.where((r) {
-      if (month != null && month.isNotEmpty) {
-        final key =
-            '${r.date.year.toString().padLeft(4, '0')}-${r.date.month.toString().padLeft(2, '0')}';
-        if (key != month) return false;
+      if (month != null && MonthKey.fromDate(r.date) != month) {
+        return false;
       }
       if (payerId != null && payerId.isNotEmpty && r.payerId != payerId) {
         return false;
@@ -686,7 +685,7 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
 
   @override
   Future<List<MonthlyFruitSummary>> listMonthlyFruitSummaries(
-    String month,
+    MonthKey month,
   ) async {
     if (_currentMember == null) {
       throw const AuthException('Niet ingelogd.');
@@ -695,7 +694,7 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
     final byMember = <String, List<Receipt>>{};
     for (final receipt in _receipts) {
       if (receipt.fruitCents <= 0) continue;
-      if (monthKeyFromDate(receipt.date) != month) continue;
+      if (MonthKey.fromDate(receipt.date) != month) continue;
       byMember.putIfAbsent(receipt.payerId, () => <Receipt>[]).add(receipt);
     }
 
@@ -751,7 +750,7 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
     required ReceiptFruitStatus status,
     List<String>? receiptIds,
     String? memberId,
-    String? month,
+    MonthKey? month,
   }) async {
     if (_currentMember == null) {
       throw const AuthException('Niet ingelogd.');
@@ -791,10 +790,7 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
         targetIndices.add(idx);
       }
     } else {
-      if (memberId == null ||
-          memberId.isEmpty ||
-          month == null ||
-          !RegExp(r'^\d{4}-(0[1-9]|1[0-2])$').hasMatch(month)) {
+      if (memberId == null || memberId.isEmpty || month == null) {
         throw const FruitReimbursementException(
           'Ongeldige lid- of maandselectie.',
         );
@@ -803,7 +799,7 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
         final r = _receipts[i];
         if (r.payerId == memberId &&
             r.fruitCents > 0 &&
-            monthKeyFromDate(r.date) == month) {
+            MonthKey.fromDate(r.date) == month) {
           targetIndices.add(i);
         }
       }

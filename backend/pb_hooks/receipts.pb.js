@@ -374,6 +374,7 @@ routerAdd(
   "/api/trektrack/fruit-reimbursements/mark",
   (e) => {
     const { serializeReceipt } = require(`${__hooks}/lib/receipt_split.js`);
+    const { parseMonthKey } = require(`${__hooks}/lib/month_key.js`);
 
     const isAdmin = Boolean(
       e.hasSuperuserAuth() || (e.auth && e.auth.getString("role") === "admin")
@@ -433,21 +434,12 @@ routerAdd(
       }
     } else {
       memberId = typeof body.member === "string" ? body.member.trim() : "";
-      const month = typeof body.month === "string" ? body.month.trim() : "";
       if (!memberId) {
         throw new BadRequestError("Geef een geldig lid-ID op.");
       }
-      const monthMatch = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(month);
-      if (!monthMatch) {
-        throw new BadRequestError("Maand moet het formaat JJJJ-MM hebben.");
-      }
-      const year = parseInt(monthMatch[1], 10);
-      const monthNum = parseInt(monthMatch[2], 10);
-      const nextYear = monthNum === 12 ? year + 1 : year;
-      const nextMonth = monthNum === 12 ? 1 : monthNum + 1;
-      const pad2 = (n) => (n < 10 ? "0" + n : String(n));
-      startDate = `${year}-${pad2(monthNum)}-01 00:00:00`;
-      endDate = `${nextYear}-${pad2(nextMonth)}-01 00:00:00`;
+      const parsedMonth = parseMonthKey(body.month);
+      startDate = parsedMonth.startDate;
+      endDate = parsedMonth.endDate;
     }
 
     const authId = e.auth && !e.hasSuperuserAuth() ? e.auth.id : "";

@@ -1,4 +1,5 @@
 import 'member.dart';
+import 'month_key.dart';
 import 'receipt.dart';
 
 class MonthlyFruitSummary {
@@ -18,7 +19,7 @@ class MonthlyFruitSummary {
   });
 
   final String id;
-  final String month;
+  final MonthKey month;
   final String memberId;
   final String memberName;
   final String memberEmail;
@@ -52,53 +53,8 @@ class FruitReimbursementException implements Exception {
   String toString() => 'FruitReimbursementException: $message';
 }
 
-const List<String> _dutchMonthNames = [
-  'januari',
-  'februari',
-  'maart',
-  'april',
-  'mei',
-  'juni',
-  'juli',
-  'augustus',
-  'september',
-  'oktober',
-  'november',
-  'december',
-];
-
-String monthKeyFromDate(DateTime date) {
-  return '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}';
-}
-
-String shiftMonthKey(String monthKey, int deltaMonths) {
-  final parts = monthKey.split('-');
-  if (parts.length != 2) return monthKey;
-  final year = int.tryParse(parts[0]);
-  final month = int.tryParse(parts[1]);
-  if (year == null || month == null || month < 1 || month > 12) {
-    return monthKey;
-  }
-  final totalMonths = year * 12 + (month - 1) + deltaMonths;
-  final nextYear = totalMonths ~/ 12;
-  final nextMonth = (totalMonths % 12) + 1;
-  return '${nextYear.toString().padLeft(4, '0')}-${nextMonth.toString().padLeft(2, '0')}';
-}
-
-String formatDutchMonthName(String monthKey) {
-  final parts = monthKey.split('-');
-  if (parts.length != 2) return monthKey;
-  final year = int.tryParse(parts[0]);
-  final month = int.tryParse(parts[1]);
-  if (year == null || month == null || month < 1 || month > 12) {
-    return monthKey;
-  }
-  return '${_dutchMonthNames[month - 1]} $year';
-}
-
-String fruitReimbursementsCsvFilename(String month) {
-  final sanitized = month.replaceAll(RegExp(r'[^0-9A-Za-z_-]'), '');
-  return 'trektrack-fruit-$sanitized.csv';
+String fruitReimbursementsCsvFilename(MonthKey month) {
+  return 'trektrack-fruit-$month.csv';
 }
 
 String _escapeCsvField(String value) {
@@ -131,7 +87,7 @@ String _formatDecimalEuros(int cents) {
 /// Only receipts with `fruitCents > 0` are included, sorted deterministically
 /// by Member name ascending, date ascending, and receipt ID ascending.
 String buildFruitReimbursementsCsv({
-  required String month,
+  required MonthKey month,
   required Iterable<Receipt> receipts,
   required Map<String, Member> membersById,
   Map<String, MonthlyFruitSummary> summariesByMemberId = const {},
@@ -182,7 +138,7 @@ String buildFruitReimbursementsCsv({
         ? 'Uitbetaald'
         : 'Open';
     final row = [
-      month,
+      month.toString(),
       memberNameFor(receipt.payerId),
       memberEmailFor(receipt.payerId),
       _formatIsoDate(receipt.date),

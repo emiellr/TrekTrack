@@ -8,6 +8,7 @@ import '../data/trektrack_repository.dart';
 import '../domain/fruit_reimbursement.dart';
 import '../domain/lunch_statistics.dart';
 import '../domain/member.dart';
+import '../domain/month_key.dart';
 import '../domain/payer_selection.dart';
 import '../domain/receipt.dart';
 import '../domain/settlement.dart';
@@ -213,7 +214,7 @@ final FutureProvider<List<Settlement>> settlementsProvider =
 });
 
 final monthlyFruitSummariesProvider =
-    FutureProvider.family<List<MonthlyFruitSummary>, String>(
+    FutureProvider.family<List<MonthlyFruitSummary>, MonthKey>(
         (ref, month) async {
   final auth = ref.watch(authStateProvider);
   if (auth.status != AuthStatus.authenticated) {
@@ -229,7 +230,7 @@ final monthlyFruitSummariesProvider =
 });
 
 final monthlyFruitReceiptsProvider =
-    FutureProvider.family<List<Receipt>, String>((ref, month) async {
+    FutureProvider.family<List<Receipt>, MonthKey>((ref, month) async {
   final auth = ref.watch(authStateProvider);
   if (auth.status != AuthStatus.authenticated) {
     return const [];
