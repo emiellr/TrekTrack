@@ -9,6 +9,8 @@ import '../../domain/member.dart';
 import '../../domain/month_key.dart';
 import '../../domain/receipt.dart';
 import '../../state/providers.dart';
+import '../../theme/app_theme.dart';
+import '../widgets/editorial_illustrations.dart';
 
 class FruitScreen extends ConsumerStatefulWidget {
   const FruitScreen({super.key});
@@ -176,12 +178,19 @@ class _FruitScreenState extends ConsumerState<FruitScreen> {
       context: context,
       builder: (dialogContext) {
         final theme = Theme.of(dialogContext);
+        final palette = dialogContext.editorialPalette;
         return Dialog(
           key: const Key('fruit-photo-preview-dialog'),
+          elevation: 0,
+          backgroundColor: palette.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppTheme.dialogRadius),
+            side: BorderSide(color: palette.border, width: 1),
+          ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560, maxHeight: 680),
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -192,7 +201,8 @@ class _FruitScreenState extends ConsumerState<FruitScreen> {
                         child: Text(
                           'Bonnetjesfoto (${_nlDateFormat.format(receipt.date)})',
                           style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
+                            color: palette.ink,
                           ),
                         ),
                       ),
@@ -205,8 +215,13 @@ class _FruitScreenState extends ConsumerState<FruitScreen> {
                   ),
                   const SizedBox(height: 12),
                   Flexible(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(AppTheme.inputRadius),
+                        border: Border.all(color: palette.border, width: 1),
+                        color: palette.surfaceSubtle,
+                      ),
+                      clipBehavior: Clip.antiAlias,
                       child: Image.network(
                         receipt.photoUrl,
                         fit: BoxFit.contain,
@@ -214,22 +229,25 @@ class _FruitScreenState extends ConsumerState<FruitScreen> {
                           height: 180,
                           padding: const EdgeInsets.all(16),
                           alignment: Alignment.center,
-                          color: theme.colorScheme.surfaceContainerHighest,
-                          child: const Text(
+                          color: palette.surfaceSubtle,
+                          child: Text(
                             'Foto kan momenteel niet worden weergegeven.',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: palette.inkMuted,
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       OutlinedButton.icon(
                         key: const Key('fruit-photo-dialog-download'),
                         onPressed: () => _downloadPhoto(receipt),
-                        icon: const Icon(Icons.download_outlined),
+                        icon: const Icon(Icons.download_outlined, size: 18),
                         label: const Text('Downloaden'),
                       ),
                       const SizedBox(width: 8),
@@ -256,6 +274,7 @@ class _FruitScreenState extends ConsumerState<FruitScreen> {
     final membersAsync = ref.watch(allMembersProvider);
     final auth = ref.watch(authStateProvider);
     final theme = Theme.of(context);
+    final palette = context.editorialPalette;
 
     final isAdmin = auth.member?.isAdmin ?? false;
     final members = membersAsync.valueOrNull ?? const <Member>[];
@@ -273,6 +292,12 @@ class _FruitScreenState extends ConsumerState<FruitScreen> {
           children: [
             // Month selector bar
             Card(
+              color: palette.softCream,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+                side: BorderSide(color: palette.borderWarm, width: 1),
+              ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 8,
@@ -284,6 +309,7 @@ class _FruitScreenState extends ConsumerState<FruitScreen> {
                       key: const Key('fruit-prev-month'),
                       tooltip: 'Vorige maand',
                       icon: const Icon(Icons.chevron_left),
+                      color: palette.ink,
                       onPressed: () {
                         setState(() {
                           _selectedMonth = _selectedMonth.shift(-1);
@@ -298,6 +324,8 @@ class _FruitScreenState extends ConsumerState<FruitScreen> {
                             key: const Key('fruit-month-selector'),
                             value: month,
                             alignment: Alignment.center,
+                            dropdownColor: palette.surface,
+                            iconEnabledColor: palette.ink,
                             items: [
                               for (final option in monthOptions)
                                 DropdownMenuItem<MonthKey>(
@@ -305,7 +333,8 @@ class _FruitScreenState extends ConsumerState<FruitScreen> {
                                   child: Text(
                                     option.dutchName,
                                     style: theme.textTheme.titleMedium?.copyWith(
-                                      fontWeight: FontWeight.w600,
+                                      fontWeight: FontWeight.w700,
+                                      color: palette.ink,
                                     ),
                                   ),
                                 ),
@@ -327,6 +356,7 @@ class _FruitScreenState extends ConsumerState<FruitScreen> {
                       key: const Key('fruit-next-month'),
                       tooltip: 'Volgende maand',
                       icon: const Icon(Icons.chevron_right),
+                      color: palette.ink,
                       onPressed: () {
                         setState(() {
                           _selectedMonth = _selectedMonth.shift(1);
@@ -353,11 +383,11 @@ class _FruitScreenState extends ConsumerState<FruitScreen> {
                       Text(
                         'Kan fruitoverzicht niet laden.',
                         style: theme.textTheme.titleMedium?.copyWith(
-                          color: theme.colorScheme.error,
+                          color: palette.negative.ink,
                         ),
                       ),
                       const SizedBox(height: 12),
-                      FilledButton.tonal(
+                      OutlinedButton(
                         onPressed: () {
                           ref.invalidate(monthlyFruitSummariesProvider(month));
                           ref.invalidate(monthlyFruitReceiptsProvider(month));
@@ -408,24 +438,24 @@ class _FruitScreenState extends ConsumerState<FruitScreen> {
                                       label: 'Open',
                                       value: formatEuro(totalOpenCents),
                                       valueColor: totalOpenCents > 0
-                                          ? theme.colorScheme.tertiary
-                                          : theme.colorScheme.onSurface,
+                                          ? palette.amber.ink
+                                          : palette.ink,
                                     ),
                                     _SummaryMetric(
                                       key: const Key('fruit-total-reimbursed'),
                                       label: 'Uitbetaald',
                                       value: formatEuro(totalReimbursedCents),
-                                      valueColor: theme.colorScheme.primary,
+                                      valueColor: palette.positive.ink,
                                     ),
                                     _SummaryMetric(
                                       key: const Key('fruit-total-all'),
                                       label: 'Totaal',
                                       value: formatEuro(totalAllCents),
-                                      valueColor: theme.colorScheme.onSurface,
+                                      valueColor: palette.ink,
                                     ),
                                   ],
                                 ),
-                                FilledButton.tonalIcon(
+                                OutlinedButton.icon(
                                   key: const Key('fruit-export-csv'),
                                   onPressed:
                                       fruitReceipts.isEmpty || _isExporting
@@ -447,16 +477,11 @@ class _FruitScreenState extends ConsumerState<FruitScreen> {
                     ),
                     const SizedBox(height: 16),
                     if (summaries.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 40),
-                        child: Center(
-                          child: Text(
-                            'Geen fruitvergoedingen in ${month.dutchName}.',
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
+                      EditorialEmptyState(
+                        illustration: EditorialIllustrationKind.emptyFruit,
+                        title: 'Geen fruitvergoedingen in ${month.dutchName}.',
+                        subtitle:
+                            'Bonnetjes met fruitkosten voor deze maand verschijnen hier automatisch.',
                       )
                     else
                       for (final summary in summaries)
@@ -523,6 +548,7 @@ class _SummaryMetric extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.editorialPalette;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -530,15 +556,17 @@ class _SummaryMetric extends StatelessWidget {
         Text(
           label,
           style: theme.textTheme.labelMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+            color: palette.inkMuted,
           ),
         ),
         const SizedBox(height: 2),
         Text(
           value,
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w700,
-            color: valueColor,
+          style: AppTypography.tabularCurrency(
+            theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: valueColor,
+            ),
           ),
         ),
       ],
@@ -578,12 +606,16 @@ class _MemberFruitCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.editorialPalette;
     final displayName = summary.memberDisplayName;
+    final hasOpen = summary.openCents > 0;
+    final medallionTone = hasOpen ? palette.amber : palette.positive;
     final receiptCountLabel = summary.receiptCount == 1
         ? '1 bonnetje'
         : '${summary.receiptCount} bonnetjes';
 
     return Card(
+      elevation: 0,
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -596,17 +628,20 @@ class _MemberFruitCard extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  CircleAvatar(
-                    backgroundColor: summary.openCents > 0
-                        ? theme.colorScheme.tertiaryContainer
-                        : theme.colorScheme.secondaryContainer,
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: medallionTone.surface,
+                      border: Border.all(color: medallionTone.mid, width: 1),
+                    ),
                     child: Icon(
-                      summary.openCents > 0
+                      hasOpen
                           ? Icons.apple_outlined
                           : Icons.check_circle_outline,
-                      color: summary.openCents > 0
-                          ? theme.colorScheme.onTertiaryContainer
-                          : theme.colorScheme.onSecondaryContainer,
+                      size: 20,
+                      color: medallionTone.ink,
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -617,7 +652,8 @@ class _MemberFruitCard extends StatelessWidget {
                         Text(
                           displayName,
                           style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
+                            color: palette.ink,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -628,24 +664,29 @@ class _MemberFruitCard extends StatelessWidget {
                             Text(
                               receiptCountLabel,
                               style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
+                                color: palette.inkMuted,
                               ),
                             ),
                             Text(
                               'Open: ${formatEuro(summary.openCents)}',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: summary.openCents > 0
-                                    ? theme.colorScheme.tertiary
-                                    : theme.colorScheme.onSurfaceVariant,
-                                fontWeight: summary.openCents > 0
-                                    ? FontWeight.w600
-                                    : FontWeight.normal,
+                              style: AppTypography.tabularCurrency(
+                                theme.textTheme.bodySmall?.copyWith(
+                                  color: hasOpen
+                                      ? palette.amber.ink
+                                      : palette.inkMuted,
+                                  fontWeight: hasOpen
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                ),
                               ),
                             ),
                             Text(
                               'Uitbetaald: ${formatEuro(summary.reimbursedCents)}',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.primary,
+                              style: AppTypography.tabularCurrency(
+                                theme.textTheme.bodySmall?.copyWith(
+                                  color: palette.positive.ink,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ],
@@ -659,13 +700,16 @@ class _MemberFruitCard extends StatelessWidget {
                     children: [
                       Text(
                         formatEuro(summary.totalCents),
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
+                        style: AppTypography.tabularCurrency(
+                          theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: palette.ink,
+                          ),
                         ),
                       ),
                       Icon(
                         isExpanded ? Icons.expand_less : Icons.expand_more,
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: palette.inkMuted,
                       ),
                     ],
                   ),
@@ -686,7 +730,7 @@ class _MemberFruitCard extends StatelessWidget {
                       runSpacing: 8,
                       children: [
                         if (summary.openCount > 0)
-                          FilledButton.tonalIcon(
+                          FilledButton.icon(
                             key: Key('fruit-bulk-reimburse-${summary.memberId}'),
                             onPressed: isMutating
                                 ? null
@@ -712,7 +756,7 @@ class _MemberFruitCard extends StatelessWidget {
                     Text(
                       'Bonnetjes worden geladen...',
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: palette.inkMuted,
                       ),
                     )
                   else
@@ -764,7 +808,9 @@ class _FruitReceiptRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.editorialPalette;
     final isReimbursed = receipt.fruitStatus == ReceiptFruitStatus.reimbursed;
+    final statusTone = isReimbursed ? palette.positive : palette.amber;
 
     return Column(
       key: Key('fruit-receipt-row-${receipt.id}'),
@@ -781,28 +827,29 @@ class _FruitReceiptRow extends StatelessWidget {
                     children: [
                       Text(
                         formattedDate,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
+                        style: AppTypography.tabularCurrency(
+                          theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: palette.ink,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
+                          horizontal: 10,
+                          vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: isReimbursed
-                              ? theme.colorScheme.secondaryContainer
-                              : theme.colorScheme.tertiaryContainer,
-                          borderRadius: BorderRadius.circular(12),
+                          color: statusTone.surface,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: statusTone.mid, width: 1),
                         ),
                         child: Text(
                           isReimbursed ? 'Uitbetaald' : 'Open',
                           style: theme.textTheme.labelSmall?.copyWith(
-                            color: isReimbursed
-                                ? theme.colorScheme.onSecondaryContainer
-                                : theme.colorScheme.onTertiaryContainer,
+                            color: statusTone.ink,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -813,7 +860,7 @@ class _FruitReceiptRow extends StatelessWidget {
                     Text(
                       receipt.note,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: palette.inkMuted,
                       ),
                     ),
                   ],
@@ -823,8 +870,11 @@ class _FruitReceiptRow extends StatelessWidget {
             const SizedBox(width: 12),
             Text(
               formatEuro(receipt.fruitCents),
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
+              style: AppTypography.tabularCurrency(
+                theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: palette.ink,
+                ),
               ),
             ),
           ],
@@ -852,7 +902,7 @@ class _FruitReceiptRow extends StatelessWidget {
               Text(
                 'Geen foto',
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                  color: palette.inkMuted,
                 ),
               ),
             TextButton.icon(

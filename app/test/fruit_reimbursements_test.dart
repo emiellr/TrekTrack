@@ -10,6 +10,8 @@ import 'package:trektrack/domain/member.dart';
 import 'package:trektrack/domain/month_key.dart';
 import 'package:trektrack/domain/receipt.dart';
 import 'package:trektrack/state/providers.dart';
+import 'package:trektrack/theme/app_theme.dart';
+import 'package:trektrack/ui/widgets/editorial_illustrations.dart';
 
 import 'fakes/in_memory_trektrack_repository.dart';
 
@@ -574,6 +576,311 @@ void main() {
 
       expect(downloader.textDownloads, hasLength(1));
       expect(downloader.textDownloads.first.filename, 'trektrack-fruit-2026-12.csv');
+    },
+  );
+
+  testWidgets(
+    'fruit screen renders warm cream month stepper, tabular semantic summary metrics, hover-inverting outlined CSV CTA, and editorial empty state in light and dark modes',
+    (tester) async {
+      for (final entry in [
+        (Brightness.light, EditorialPalette.light),
+        (Brightness.dark, EditorialPalette.dark),
+      ]) {
+        final (brightness, expectedPalette) = entry;
+        tester.platformDispatcher.platformBrightnessTestValue = brightness;
+
+        final repo = InMemoryTrekTrackRepository(
+          members: [anna, bram],
+          initialSession: anna,
+          initialReceipts: [
+            Receipt(
+              id: 'r_open',
+              date: DateTime(2026, 12, 2),
+              payerId: bram.id,
+              totalCents: 350,
+              fruitCents: 350,
+              fruitStatus: ReceiptFruitStatus.open,
+              note: 'Appels',
+              source: ReceiptSource.manual,
+            ),
+            Receipt(
+              id: 'r_paid',
+              date: DateTime(2026, 12, 5),
+              payerId: anna.id,
+              totalCents: 200,
+              fruitCents: 200,
+              fruitStatus: ReceiptFruitStatus.reimbursed,
+              note: 'Peren',
+              source: ReceiptSource.manual,
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trekTrackRepositoryProvider.overrideWithValue(repo),
+              fileDownloaderProvider.overrideWithValue(
+                _RecordingFileDownloader(),
+              ),
+              nowProvider.overrideWithValue(() => DateTime(2026, 12, 10)),
+            ],
+            child: const TrekTrackApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Fruit'));
+        await tester.pumpAndSettle();
+
+        // Month stepper card uses warm softCream surface (#FFF4DF in light, warm charcoal in dark)
+        final monthStepperCard = tester.widget<Card>(
+          find.ancestor(
+            of: find.byKey(const Key('fruit-month-selector')),
+            matching: find.byType(Card),
+          ).first,
+        );
+        expect(monthStepperCard.color, expectedPalette.softCream);
+        expect(monthStepperCard.elevation ?? 0, 0);
+
+        // Summary metrics use tabular numerals and semantic amber / mint / primary ink colors
+        Text metricValueText(String key, String amount) {
+          return tester.widget<Text>(
+            find.descendant(
+              of: find.byKey(Key(key)),
+              matching: find.text(amount),
+            ),
+          );
+        }
+
+        final openText = metricValueText('fruit-total-open', '€ 3,50');
+        final reimbursedText = metricValueText('fruit-total-reimbursed', '€ 2,00');
+        final totalText = metricValueText('fruit-total-all', '€ 5,50');
+
+        expect(openText.style?.color, expectedPalette.amber.ink);
+        expect(
+          openText.style?.fontFeatures,
+          contains(const FontFeature.tabularFigures()),
+        );
+        expect(reimbursedText.style?.color, expectedPalette.positive.ink);
+        expect(
+          reimbursedText.style?.fontFeatures,
+          contains(const FontFeature.tabularFigures()),
+        );
+        expect(totalText.style?.color, expectedPalette.ink);
+        expect(
+          totalText.style?.fontFeatures,
+          contains(const FontFeature.tabularFigures()),
+        );
+
+        // Exporteer CSV is a 2px outlined pill button that inverts fill on hover
+        final exportFinder = find.byKey(const Key('fruit-export-csv'));
+        expect(tester.widget(exportFinder), isA<OutlinedButton>());
+        final exportContext = tester.element(exportFinder);
+        final exportStyle = Theme.of(exportContext).outlinedButtonTheme.style!;
+        expect(
+          exportStyle.shape?.resolve(<WidgetState>{}),
+          isA<StadiumBorder>(),
+        );
+        expect(
+          exportStyle.side?.resolve(<WidgetState>{})?.width,
+          2,
+        );
+        expect(
+          exportStyle.backgroundColor?.resolve(<WidgetState>{WidgetState.hovered}),
+          expectedPalette.structuralCta,
+        );
+        expect(
+          exportStyle.foregroundColor?.resolve(<WidgetState>{WidgetState.hovered}),
+          expectedPalette.onStructuralCta,
+        );
+
+        // Switch to empty month -> displays editorial emptyFruit spot illustration
+        await tester.tap(find.byKey(const Key('fruit-prev-month')));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(EditorialEmptyState), findsOneWidget);
+        final emptyState = tester.widget<EditorialEmptyState>(
+          find.byType(EditorialEmptyState),
+        );
+        expect(emptyState.illustration, EditorialIllustrationKind.emptyFruit);
+        expect(
+          find.text('Geen fruitvergoedingen in november 2026.'),
+          findsOneWidget,
+        );
+
+        final illustrationPaint = tester.widget<CustomPaint>(
+          find.descendant(
+            of: find.byType(EditorialIllustration),
+            matching: find.byType(CustomPaint),
+          ).first,
+        );
+        expect(
+          (illustrationPaint.painter! as EditorialIllustrationPainter).inkColor,
+          expectedPalette.ink,
+        );
+      }
+      tester.platformDispatcher.clearPlatformBrightnessTestValue();
+    },
+  );
+
+  testWidgets(
+    'expandable member fruit cards render amber/mint medallions and status pills, editorial admin action pills, and flat photo preview dialog in light and dark modes',
+    (tester) async {
+      for (final entry in [
+        (Brightness.light, EditorialPalette.light),
+        (Brightness.dark, EditorialPalette.dark),
+      ]) {
+        final (brightness, expectedPalette) = entry;
+        tester.platformDispatcher.platformBrightnessTestValue = brightness;
+
+        final repo = InMemoryTrekTrackRepository(
+          members: [anna, bram],
+          initialSession: anna,
+          initialReceipts: [
+            Receipt(
+              id: 'r_bram_open',
+              date: DateTime(2026, 12, 2),
+              payerId: bram.id,
+              totalCents: 350,
+              fruitCents: 350,
+              fruitStatus: ReceiptFruitStatus.open,
+              photo: 'fruit.jpg',
+              photoUrl: '/api/files/receipts/r_bram_open/fruit.jpg',
+              note: 'Appels',
+              source: ReceiptSource.manual,
+            ),
+            Receipt(
+              id: 'r_bram_paid',
+              date: DateTime(2026, 12, 4),
+              payerId: bram.id,
+              totalCents: 200,
+              fruitCents: 200,
+              fruitStatus: ReceiptFruitStatus.reimbursed,
+              note: 'Bananen',
+              source: ReceiptSource.manual,
+            ),
+            Receipt(
+              id: 'r_anna_paid',
+              date: DateTime(2026, 12, 5),
+              payerId: anna.id,
+              totalCents: 400,
+              fruitCents: 400,
+              fruitStatus: ReceiptFruitStatus.reimbursed,
+              note: 'Peren',
+              source: ReceiptSource.manual,
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              trekTrackRepositoryProvider.overrideWithValue(repo),
+              fileDownloaderProvider.overrideWithValue(
+                _RecordingFileDownloader(),
+              ),
+              nowProvider.overrideWithValue(() => DateTime(2026, 12, 10)),
+            ],
+            child: const TrekTrackApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Fruit'));
+        await tester.pumpAndSettle();
+
+        // Bram (has open fruit) shows amber medallion; Anna (all reimbursed) shows mint medallion
+        final bramCardFinder = find.ancestor(
+          of: find.byKey(Key('fruit-member-card-${bram.id}')),
+          matching: find.byType(Card),
+        ).first;
+        final annaCardFinder = find.ancestor(
+          of: find.byKey(Key('fruit-member-card-${anna.id}')),
+          matching: find.byType(Card),
+        ).first;
+
+        final bramIcon = tester.widget<Icon>(
+          find.descendant(
+            of: bramCardFinder,
+            matching: find.byIcon(Icons.apple_outlined),
+          ),
+        );
+        expect(bramIcon.color, expectedPalette.amber.ink);
+
+        final annaIcon = tester.widget<Icon>(
+          find.descendant(
+            of: annaCardFinder,
+            matching: find.byIcon(Icons.check_circle_outline),
+          ),
+        );
+        expect(annaIcon.color, expectedPalette.positive.ink);
+
+        // Expand Bram's card to verify status pills & Admin bulk action pills
+        await tester.tap(find.byKey(Key('fruit-member-card-${bram.id}')));
+        await tester.pumpAndSettle();
+
+        // Bulk reimburse is a primary structural FilledButton pill (not tonal)
+        final bulkReimburseFinder = find.byKey(
+          Key('fruit-bulk-reimburse-${bram.id}'),
+        );
+        expect(tester.widget(bulkReimburseFinder), isA<FilledButton>());
+        final bulkReimburseBtn = tester.widget<FilledButton>(bulkReimburseFinder);
+        // FilledButton.tonal sets a non-null style or uses _FilledButtonWithIcon; verify via style or primary fill
+        expect(bulkReimburseBtn.style, isNull);
+
+        // Bulk reopen is a 2px OutlinedButton pill
+        final bulkReopenFinder = find.byKey(Key('fruit-bulk-reopen-${bram.id}'));
+        expect(tester.widget(bulkReopenFinder), isA<OutlinedButton>());
+
+        // Per-receipt status pills use warm amber for Open and mint green for Uitbetaald
+        final openRowFinder = find.byKey(const Key('fruit-receipt-row-r_bram_open'));
+        final paidRowFinder = find.byKey(const Key('fruit-receipt-row-r_bram_paid'));
+
+        final openBadgeText = tester.widget<Text>(
+          find.descendant(of: openRowFinder, matching: find.text('Open')),
+        );
+        expect(openBadgeText.style?.color, expectedPalette.amber.ink);
+
+        final paidBadgeText = tester.widget<Text>(
+          find.descendant(of: paidRowFinder, matching: find.text('Uitbetaald')),
+        );
+        expect(paidBadgeText.style?.color, expectedPalette.positive.ink);
+
+        // Open photo preview dialog and verify flat Dialog + OutlinedButton Downloaden + FilledButton Sluiten
+        await tester.ensureVisible(
+          find.byKey(const Key('fruit-photo-view-r_bram_open')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('fruit-photo-view-r_bram_open')));
+        await tester.pumpAndSettle();
+
+        final dialogFinder = find.byKey(const Key('fruit-photo-preview-dialog'));
+        expect(dialogFinder, findsOneWidget);
+        final dialog = tester.widget<Dialog>(dialogFinder);
+        expect(dialog.elevation ?? 0, 0);
+
+        expect(
+          tester.widget(find.byKey(const Key('fruit-photo-dialog-download'))),
+          isA<OutlinedButton>(),
+        );
+        expect(
+          find.descendant(
+            of: dialogFinder,
+            matching: find.widgetWithText(FilledButton, 'Sluiten'),
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tap(
+          find.descendant(
+            of: dialogFinder,
+            matching: find.widgetWithText(FilledButton, 'Sluiten'),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+      tester.platformDispatcher.clearPlatformBrightnessTestValue();
     },
   );
 }
