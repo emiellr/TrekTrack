@@ -81,9 +81,7 @@ class _SettlementTile extends StatelessWidget {
     final amountColor =
         isPositive ? theme.colorScheme.primary : theme.colorScheme.error;
 
-    final memberName = member != null
-        ? (member!.archived ? '${member!.name} (gearchiveerd)' : member!.name)
-        : 'Onbekend lid';
+    final memberName = member?.displayName ?? 'Onbekend lid';
 
     return Card(
       key: Key('settlement-tile-${settlement.id}'),

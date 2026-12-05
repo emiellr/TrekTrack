@@ -779,11 +779,7 @@ class _SettlementsAdminTabState extends ConsumerState<_SettlementsAdminTab> {
                                   for (final member in members)
                                     DropdownMenuItem<String>(
                                       value: member.id,
-                                      child: Text(
-                                        member.archived
-                                            ? '${member.name} (gearchiveerd)'
-                                            : member.name,
-                                      ),
+                                      child: Text(member.displayName),
                                     ),
                                 ],
                                 onChanged: _isSubmitting

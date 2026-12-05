@@ -8,6 +8,7 @@ import '../../domain/currency.dart';
 import '../../domain/member.dart';
 import '../../domain/receipt.dart';
 import '../../state/providers.dart';
+import '../widgets/receipt_locked_banner.dart';
 import '../widgets/receipt_photo_section.dart';
 
 class NewReceiptScreen extends ConsumerStatefulWidget {
@@ -539,22 +540,10 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
               return const Center(child: Text('Bonnetje niet gevonden.'));
             }
             if (editingReceipt.isLockedFor(auth.member)) {
-              return Center(
+              return const Center(
                 child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Card(
-                    key: const Key('receipt-locked-banner'),
-                    color: theme.colorScheme.secondaryContainer,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Text(
-                        receiptLockedMessage,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSecondaryContainer,
-                        ),
-                      ),
-                    ),
-                  ),
+                  padding: EdgeInsets.all(24),
+                  child: ReceiptLockedBanner(),
                 ),
               );
             }
@@ -658,11 +647,7 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
                   for (final member in sortedAlphabetically)
                     DropdownMenuItem<String>(
                       value: member.id,
-                      child: Text(
-                        member.archived
-                            ? '${member.name} (gearchiveerd)'
-                            : member.name,
-                      ),
+                      child: Text(member.displayName),
                     ),
                 ],
                 onChanged: _isSubmitting
@@ -802,11 +787,7 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
                   for (final member in sortedAlphabetically)
                     FilterChip(
                       key: Key('participant-chip-${member.id}'),
-                      label: Text(
-                        member.archived
-                            ? '${member.name} (gearchiveerd)'
-                            : member.name,
-                      ),
+                      label: Text(member.displayName),
                       selected: _selectedParticipantIds.contains(member.id),
                       onSelected: _isSubmitting
                           ? null

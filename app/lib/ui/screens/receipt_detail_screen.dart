@@ -7,6 +7,7 @@ import '../../domain/currency.dart';
 import '../../domain/member.dart';
 import '../../domain/receipt.dart';
 import '../../state/providers.dart';
+import '../widgets/receipt_locked_banner.dart';
 
 class ReceiptDetailScreen extends ConsumerStatefulWidget {
   const ReceiptDetailScreen({
@@ -91,9 +92,7 @@ class _ReceiptDetailScreenState extends ConsumerState<ReceiptDetailScreen> {
 
   String _memberName(Map<String, Member> membersById, String id) {
     if (id.isEmpty) return 'Onbekend';
-    final member = membersById[id];
-    if (member == null) return 'Onbekend';
-    return member.archived ? '${member.name} (gearchiveerd)' : member.name;
+    return membersById[id]?.displayName ?? 'Onbekend';
   }
 
   @override
@@ -180,32 +179,7 @@ class _ReceiptDetailScreenState extends ConsumerState<ReceiptDetailScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (isLockedForMember) ...[
-                      Card(
-                        key: const Key('receipt-locked-banner'),
-                        color: theme.colorScheme.secondaryContainer,
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                Icons.lock_outline,
-                                color: theme.colorScheme.onSecondaryContainer,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  receiptLockedMessage,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color:
-                                        theme.colorScheme.onSecondaryContainer,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                      const ReceiptLockedBanner(),
                       const SizedBox(height: 16),
                     ] else if (isReimbursed && isAdmin) ...[
                       Card(

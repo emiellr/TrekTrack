@@ -30,6 +30,9 @@ class MonthlyFruitSummary {
   final int openCount;
   final int reimbursedCount;
   final int receiptCount;
+
+  String get memberDisplayName =>
+      formatMemberDisplayName(memberName, archived: memberArchived);
 }
 
 class MarkFruitReimbursementsResult {

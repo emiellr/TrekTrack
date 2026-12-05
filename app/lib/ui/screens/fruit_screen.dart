@@ -578,9 +578,7 @@ class _MemberFruitCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final displayName = summary.memberArchived
-        ? '${summary.memberName} (gearchiveerd)'
-        : summary.memberName;
+    final displayName = summary.memberDisplayName;
     final receiptCountLabel = summary.receiptCount == 1
         ? '1 bonnetje'
         : '${summary.receiptCount} bonnetjes';

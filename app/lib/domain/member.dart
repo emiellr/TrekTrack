@@ -9,6 +9,10 @@ enum MemberRole {
   String toApi() => name;
 }
 
+String formatMemberDisplayName(String name, {required bool archived}) {
+  return archived ? '$name (gearchiveerd)' : name;
+}
+
 class Member {
   const Member({
     required this.id,
@@ -27,6 +31,9 @@ class Member {
   final int balanceCents;
 
   bool get isAdmin => role == MemberRole.admin;
+
+  String get displayName =>
+      formatMemberDisplayName(name, archived: archived);
 
   Member copyWith({
     String? id,
