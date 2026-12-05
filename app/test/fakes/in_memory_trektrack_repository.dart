@@ -179,20 +179,10 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
     if (_currentMember == null) {
       throw const AuthException('Niet ingelogd.');
     }
-    if (input.totalCents < 0 || input.fruitCents < 0) {
-      throw const ReceiptException('Bedragen mogen niet negatief zijn.');
-    }
-    if (input.totalCents <= 0) {
-      throw const ReceiptException(
-        'Vul een totaalbedrag groter dan € 0,00 in.',
-      );
-    }
-    if (input.fruitCents > input.totalCents) {
-      throw const ReceiptException(
-        'Het fruitbedrag mag niet hoger zijn dan het totaalbedrag.',
-      );
-    }
-    final lunchCents = input.totalCents - input.fruitCents;
+    final lunchCents = _validateAndDeriveLunchCents(
+      totalCents: input.totalCents,
+      fruitCents: input.fruitCents,
+    );
 
     final payerIndex = _members.indexWhere((m) => m.id == input.payerId);
     if (payerIndex == -1 || _members[payerIndex].archived) {
@@ -373,20 +363,10 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
       );
     }
 
-    if (input.totalCents < 0 || input.fruitCents < 0) {
-      throw const ReceiptException('Bedragen mogen niet negatief zijn.');
-    }
-    if (input.totalCents <= 0) {
-      throw const ReceiptException(
-        'Vul een totaalbedrag groter dan € 0,00 in.',
-      );
-    }
-    if (input.fruitCents > input.totalCents) {
-      throw const ReceiptException(
-        'Het fruitbedrag mag niet hoger zijn dan het totaalbedrag.',
-      );
-    }
-    final lunchCents = input.totalCents - input.fruitCents;
+    final lunchCents = _validateAndDeriveLunchCents(
+      totalCents: input.totalCents,
+      fruitCents: input.fruitCents,
+    );
 
     final allowedArchivedIds = <String>{
       existing.payerId,
@@ -542,6 +522,26 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
       _balanceChangesController.add(null);
     }
     return updated;
+  }
+
+  int _validateAndDeriveLunchCents({
+    required int totalCents,
+    required int fruitCents,
+  }) {
+    if (totalCents < 0 || fruitCents < 0) {
+      throw const ReceiptException('Bedragen mogen niet negatief zijn.');
+    }
+    if (totalCents <= 0) {
+      throw const ReceiptException(
+        'Vul een totaalbedrag groter dan € 0,00 in.',
+      );
+    }
+    if (fruitCents > totalCents) {
+      throw const ReceiptException(
+        'Het fruitbedrag mag niet hoger zijn dan het totaalbedrag.',
+      );
+    }
+    return totalCents - fruitCents;
   }
 
   List<ReceiptParticipant> _participantsFromSplit({

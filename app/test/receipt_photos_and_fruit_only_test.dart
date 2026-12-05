@@ -418,6 +418,11 @@ void main() {
       expect(totalField.controller?.text, '4,50');
       expect(fruitField.controller?.text, '4,50');
       expect(find.byKey(const Key('fruit-only-participants-hint')), findsOneWidget);
+      expect(find.textContaining('Deelnemers'), findsNothing);
+      expect(find.text('Iedereen'), findsNothing);
+      expect(find.text('Niemand'), findsNothing);
+      expect(find.byType(FilterChip), findsNothing);
+      expect(find.byKey(const Key('shared-pool-summary')), findsNothing);
 
       // Existing photo preview and filename are displayed; fruit reminder is hidden
       expect(find.byKey(const Key('receipt-photo-preview')), findsOneWidget);
@@ -443,6 +448,115 @@ void main() {
       expect(repo.receipts.first.hasPhoto, isFalse);
       expect(repo.receipts.first.photo, isEmpty);
       expect(repo.receipts.first.photoUrl, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'hides participant header, bulk buttons, chips, and split preview when fruit-only (including Dashboard pre-fill) and restores them when derived lunch > 0',
+    (tester) async {
+      final repo = InMemoryTrekTrackRepository(
+        members: [
+          anna.copyWith(balanceCents: 250),
+          bram.copyWith(balanceCents: -250),
+        ],
+        initialSession: anna,
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            trekTrackRepositoryProvider.overrideWithValue(repo),
+          ],
+          child: const TrekTrackApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Pre-select Anna and Bram on Dashboard and navigate via "Bonnetje invullen"
+      await tester.tap(find.byKey(const Key('member-tile-m1')));
+      await tester.tap(find.byKey(const Key('member-tile-m2')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Bonnetje invullen'));
+      await tester.pumpAndSettle();
+
+      // Initially pre-filled participants and split preview are visible
+      expect(find.text('Deelnemers (2)'), findsOneWidget);
+      expect(find.text('Iedereen'), findsOneWidget);
+      expect(find.text('Niemand'), findsOneWidget);
+      expect(find.byKey(const Key('participant-chip-m1')), findsOneWidget);
+      expect(find.byKey(const Key('participant-chip-m2')), findsOneWidget);
+      expect(find.byKey(const Key('shared-pool-summary')), findsOneWidget);
+      expect(find.byKey(const Key('fruit-only-participants-hint')), findsNothing);
+
+      // Mode 2 fruit-only (blank Totaalbedrag + €8,50 Fruitbedrag) hides all participant controls
+      await tester.enterText(find.byKey(const Key('receipt-fruit-input')), '8,50');
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('fruit-only-participants-hint')), findsOneWidget);
+      expect(find.textContaining('Deelnemers'), findsNothing);
+      expect(find.text('Iedereen'), findsNothing);
+      expect(find.text('Niemand'), findsNothing);
+      expect(find.byKey(const Key('participant-chip-m1')), findsNothing);
+      expect(find.byKey(const Key('participant-chip-m2')), findsNothing);
+      expect(find.byType(FilterChip), findsNothing);
+      expect(find.byKey(const Key('shared-pool-summary')), findsNothing);
+
+      // Mode 1 fruit-only (€8,50 Totaalbedrag + €8,50 Fruitbedrag) keeps participant controls hidden
+      await tester.enterText(find.byKey(const Key('receipt-total-input')), '8,50');
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('fruit-only-participants-hint')), findsOneWidget);
+      expect(find.textContaining('Deelnemers'), findsNothing);
+      expect(find.text('Iedereen'), findsNothing);
+      expect(find.text('Niemand'), findsNothing);
+      expect(find.byType(FilterChip), findsNothing);
+      expect(find.byKey(const Key('shared-pool-summary')), findsNothing);
+
+      // Raising Totaalbedrag to €12,50 (derived lunch €4,00 > 0) restores participant controls & split preview
+      await tester.enterText(find.byKey(const Key('receipt-total-input')), '12,50');
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('fruit-only-participants-hint')), findsNothing);
+      expect(find.text('Deelnemers (2)'), findsOneWidget);
+      expect(find.text('Iedereen'), findsOneWidget);
+      expect(find.text('Niemand'), findsOneWidget);
+      expect(find.byKey(const Key('participant-chip-m1')), findsOneWidget);
+      expect(find.byKey(const Key('participant-chip-m2')), findsOneWidget);
+      expect(find.byKey(const Key('shared-pool-summary')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('participant-share-m1')),
+          matching: find.text('€ 2,00'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('participant-share-m2')),
+          matching: find.text('€ 2,00'),
+        ),
+        findsOneWidget,
+      );
+
+      // Switching back to fruit-only (€8,50 total / €8,50 fruit) hides them again and saves 0 participants
+      await tester.enterText(find.byKey(const Key('receipt-total-input')), '8,50');
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('fruit-only-participants-hint')), findsOneWidget);
+      expect(find.textContaining('Deelnemers'), findsNothing);
+      expect(find.byType(FilterChip), findsNothing);
+
+      await tester.ensureVisible(find.byKey(const Key('receipt-submit')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('receipt-submit')));
+      await tester.pumpAndSettle();
+
+      expect(repo.receipts, hasLength(1));
+      expect(repo.receipts.first.totalCents, 850);
+      expect(repo.receipts.first.fruitCents, 850);
+      expect(repo.receipts.first.lunchCents, 0);
+      expect(repo.receipts.first.participants, isEmpty);
     },
   );
 }

@@ -22,12 +22,10 @@ class ResolvedReceiptAmounts {
   const ResolvedReceiptAmounts({
     required this.totalCents,
     required this.fruitCents,
-    required this.totalIsExplicit,
   });
 
   final int totalCents;
   final int fruitCents;
-  final bool totalIsExplicit;
 
   int get lunchCents => totalCents - fruitCents;
 
@@ -73,7 +71,6 @@ class ResolvedReceiptAmounts {
       amounts: ResolvedReceiptAmounts(
         totalCents: fruitCents,
         fruitCents: fruitCents,
-        totalIsExplicit: false,
       ),
       error: null,
     );
@@ -91,7 +88,6 @@ class ResolvedReceiptAmounts {
     amounts: ResolvedReceiptAmounts(
       totalCents: parsedTotal,
       fruitCents: fruitCents,
-      totalIsExplicit: true,
     ),
     error: null,
   );
