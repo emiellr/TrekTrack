@@ -325,6 +325,19 @@ function validateAndPlanReceipt(app, body, authRecord, options) {
   };
 }
 
+function findReceiptOrThrow(app, receiptId) {
+  let receiptRecord;
+  try {
+    receiptRecord = app.findRecordById("receipts", receiptId);
+  } catch (_) {
+    throw new NotFoundError("Bonnetje niet gevonden.");
+  }
+  if (!receiptRecord) {
+    throw new NotFoundError("Bonnetje niet gevonden.");
+  }
+  return receiptRecord;
+}
+
 function assertCanModifyReceipt(receiptRecord, authRecord, options) {
   if (
     receiptRecord.getString("fruit_status") === "reimbursed" &&
@@ -394,6 +407,7 @@ module.exports = {
   assertActiveMember,
   normalizeAndValidateItems,
   validateAndPlanReceipt,
+  findReceiptOrThrow,
   assertCanModifyReceipt,
   receiptPhotoUrl,
   serializeReceipt,
