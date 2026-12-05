@@ -54,7 +54,7 @@ describe("Equal-split receipts and live member balances", () => {
       body: {
         date: "2026-12-03",
         payer: anna.id,
-        lunch_cents: 1200,
+        total_cents: 1200,
         fruit_cents: 0,
         note: "Broodjes en beleg",
         participants: [anna.id, bram.id, clara.id],
@@ -63,7 +63,8 @@ describe("Equal-split receipts and live member balances", () => {
 
     expect(createRes.status).toBe(201);
     expect(createRes.data.receipt.payer).toBe(anna.id);
-    expect(createRes.data.receipt.lunch_cents).toBe(1200);
+    expect(createRes.data.receipt.total_cents).toBe(1200);
+    expect(createRes.data.receipt.lunch_cents).toBeUndefined();
     expect(createRes.data.receipt.fruit_cents).toBe(0);
     expect(createRes.data.receipt.fruit_status).toBe("open");
     expect(createRes.data.receipt.source).toBe("manual");
@@ -128,8 +129,8 @@ describe("Equal-split receipts and live member balances", () => {
         token,
         body: {
           date: "2026-12-03",
-          payer: sortedIds[2], // last member pays €10,00 lunch + €7,50 fruit
-          lunch_cents: 1000,
+          payer: sortedIds[2], // last member pays €17,50 total including €7,50 fruit -> €10,00 derived lunch
+          total_cents: 1750,
           fruit_cents: 750,
           note: "Lunch + kantoorfruit",
           participants: reversedIds,
@@ -137,6 +138,7 @@ describe("Equal-split receipts and live member balances", () => {
       });
 
       expect(res1.status).toBe(201);
+      expect(res1.data.receipt.total_cents).toBe(1750);
       expect(res1.data.receipt.fruit_cents).toBe(750);
       expect(res1.data.participants.map((p: any) => [p.member, p.share_cents])).toEqual([
         [sortedIds[0], 334],
@@ -144,15 +146,15 @@ describe("Equal-split receipts and live member balances", () => {
         [sortedIds[2], 333],
       ]);
 
-      // Add a second receipt (with €10,01 across 3 -> 334, 334, 333) paid by sortedIds[0]
-      // to also verify multi-receipt SQL aggregation without Cartesian multiplication!
+      // Add a second receipt (€15,01 total including €5,00 fruit -> €10,01 derived lunch across 3 -> 334, 334, 333)
+      // paid by sortedIds[0] to also verify multi-receipt SQL aggregation without Cartesian multiplication!
       const res2 = await freshPb.api("/api/trektrack/receipts", {
         method: "POST",
         token,
         body: {
           date: "2026-12-04",
           payer: sortedIds[0],
-          lunch_cents: 1001,
+          total_cents: 1501,
           fruit_cents: 500,
           participants: [sortedIds[1], sortedIds[0], sortedIds[2]],
         },
@@ -200,24 +202,24 @@ describe("Equal-split receipts and live member balances", () => {
       body: {
         date: "2026-12-03",
         payer: anna.id,
-        lunch_cents: 500,
+        total_cents: 500,
         participants: [anna.id],
       },
     });
     expect(unauth.status).toBe(401);
 
-    // 2. Negative lunch_cents rejected
-    const negLunch = await pb.api("/api/trektrack/receipts", {
+    // 2. Negative total_cents rejected
+    const negTotal = await pb.api("/api/trektrack/receipts", {
       method: "POST",
       token: bramToken,
       body: {
         date: "2026-12-03",
         payer: anna.id,
-        lunch_cents: -100,
+        total_cents: -100,
         participants: [anna.id],
       },
     });
-    expect(negLunch.status).toBe(400);
+    expect(negTotal.status).toBe(400);
 
     // 3. Negative fruit_cents rejected
     const negFruit = await pb.api("/api/trektrack/receipts", {
@@ -226,47 +228,47 @@ describe("Equal-split receipts and live member balances", () => {
       body: {
         date: "2026-12-03",
         payer: anna.id,
-        lunch_cents: 500,
+        total_cents: 500,
         fruit_cents: -50,
         participants: [anna.id],
       },
     });
     expect(negFruit.status).toBe(400);
 
-    // 4. Non-integer (float) lunch_cents rejected
-    const floatLunch = await pb.api("/api/trektrack/receipts", {
+    // 4. Non-integer (float) total_cents rejected
+    const floatTotal = await pb.api("/api/trektrack/receipts", {
       method: "POST",
       token: bramToken,
       body: {
         date: "2026-12-03",
         payer: anna.id,
-        lunch_cents: 12.5,
+        total_cents: 12.5,
         participants: [anna.id],
       },
     });
-    expect(floatLunch.status).toBe(400);
+    expect(floatTotal.status).toBe(400);
 
-    // 5. lunch_cents > 0 with zero participants rejected
+    // 5. Derived Lunch Total > 0 with zero participants rejected
     const zeroParticipants = await pb.api("/api/trektrack/receipts", {
       method: "POST",
       token: bramToken,
       body: {
         date: "2026-12-03",
         payer: anna.id,
-        lunch_cents: 500,
+        total_cents: 500,
         participants: [],
       },
     });
     expect(zeroParticipants.status).toBe(400);
 
-    // 6. Both lunch_cents and fruit_cents = 0 rejected
+    // 6. Both total_cents and fruit_cents = 0 rejected
     const zeroTotals = await pb.api("/api/trektrack/receipts", {
       method: "POST",
       token: bramToken,
       body: {
         date: "2026-12-03",
         payer: anna.id,
-        lunch_cents: 0,
+        total_cents: 0,
         fruit_cents: 0,
         participants: [anna.id],
       },
@@ -280,7 +282,7 @@ describe("Equal-split receipts and live member balances", () => {
       body: {
         date: "2026-12-03",
         payer: anna.id,
-        lunch_cents: 500,
+        total_cents: 500,
         participants: [anna.id, anna.id],
       },
     });
@@ -293,7 +295,7 @@ describe("Equal-split receipts and live member balances", () => {
       body: {
         date: "2026-12-03",
         payer: archivedMember.id,
-        lunch_cents: 500,
+        total_cents: 500,
         participants: [anna.id],
       },
     });
@@ -306,7 +308,7 @@ describe("Equal-split receipts and live member balances", () => {
       body: {
         date: "2026-12-03",
         payer: anna.id,
-        lunch_cents: 500,
+        total_cents: 500,
         participants: [anna.id, archivedMember.id],
       },
     });
@@ -319,7 +321,7 @@ describe("Equal-split receipts and live member balances", () => {
       body: {
         date: "2026-12-03",
         payer: "nonexistent12345",
-        lunch_cents: 500,
+        total_cents: 500,
         participants: [anna.id],
       },
     });
@@ -332,7 +334,7 @@ describe("Equal-split receipts and live member balances", () => {
       body: {
         date: "2026-12-03",
         payer: anna.id,
-        lunch_cents: 500,
+        total_cents: 500,
         participants: [anna.id, "nonexistent12345"],
       },
     });
@@ -345,7 +347,7 @@ describe("Equal-split receipts and live member balances", () => {
       body: {
         date: "geen-datum",
         payer: anna.id,
-        lunch_cents: 500,
+        total_cents: 500,
         participants: [anna.id],
       },
     });
@@ -358,7 +360,7 @@ describe("Equal-split receipts and live member balances", () => {
       body: {
         date: "2026-12-03",
         payer: anna.id,
-        lunch_cents: 500,
+        total_cents: 700,
         fruit_cents: 200,
         fruit_status: "reimbursed",
         participants: [anna.id],
@@ -373,7 +375,7 @@ describe("Equal-split receipts and live member balances", () => {
       body: {
         date: "2026-12-03",
         payer: anna.id,
-        lunch_cents: 500,
+        total_cents: 500,
         fruit_cents: 0,
         fruit_status: "open",
         source: "manual",
@@ -469,7 +471,7 @@ describe("Equal-split receipts and live member balances", () => {
         body: {
           date: "2026-12-03",
           payer: m1.id,
-          lunch_cents: 900,
+          total_cents: 900,
           fruit_cents: 0,
           participants: [m2.id, m3.id],
         },
@@ -493,5 +495,185 @@ describe("Equal-split receipts and live member balances", () => {
     } finally {
       await freshPb.stop();
     }
+  });
+
+  test("derives €8,00 Lunch Total from €10,00 Receipt Total minus €2,00 Fruit Total across shares, balances, fruit summary, and lunch statistics", async () => {
+    const freshPb = await startTestPocketBase();
+    try {
+      const mAnna = await freshPb.seedMember({
+        email: "anna-rt@mett.nl",
+        password: "Password123!",
+        name: "Anna",
+        role: "member",
+      });
+      const mBram = await freshPb.seedMember({
+        email: "bram-rt@mett.nl",
+        password: "Password123!",
+        name: "Bram",
+        role: "member",
+      });
+      const token = (await freshPb.authMember("anna-rt@mett.nl", "Password123!")).token;
+
+      // €10,00 Receipt Total including €2,00 Fruit Total -> €8,00 derived Lunch Total (€4,00 each)
+      const createRes = await freshPb.api("/api/trektrack/receipts", {
+        method: "POST",
+        token,
+        body: {
+          date: "2026-12-05",
+          payer: mAnna.id,
+          total_cents: 1000,
+          fruit_cents: 200,
+          note: "AH lunch en appels",
+          participants: [mAnna.id, mBram.id],
+        },
+      });
+
+      expect(createRes.status).toBe(201);
+      expect(createRes.data.receipt.total_cents).toBe(1000);
+      expect(createRes.data.receipt.fruit_cents).toBe(200);
+      expect(createRes.data.receipt.lunch_cents).toBeUndefined();
+      expect(createRes.data.participants).toHaveLength(2);
+      for (const p of createRes.data.participants) {
+        expect(p.share_cents).toBe(400);
+        expect(p.personal_extra_cents).toBe(0);
+      }
+
+      // Persisted record stores total_cents and fruit_cents without lunch_cents
+      const recordRes = await freshPb.api(
+        `/api/collections/receipts/records/${createRes.data.receipt.id}`,
+        { token }
+      );
+      expect(recordRes.status).toBe(200);
+      expect(recordRes.data.total_cents).toBe(1000);
+      expect(recordRes.data.fruit_cents).toBe(200);
+      expect(recordRes.data.lunch_cents).toBeUndefined();
+
+      // member_balances credits Anna +800 paid minus 400 share = +400; Bram -400
+      const balancesRes = await freshPb.api(
+        "/api/collections/member_balances/records?filter=(archived=false)&sort=balance_cents,name",
+        { token }
+      );
+      expect(balancesRes.status).toBe(200);
+      expect(balancesRes.data.items.map((m: any) => [m.name, m.balance_cents])).toEqual([
+        ["Bram", -400],
+        ["Anna", 400],
+      ]);
+
+      // monthly_fruit_summary tracks €2,00 fruit independently
+      const fruitRes = await freshPb.api(
+        `/api/collections/monthly_fruit_summary/records/2026-12_${mAnna.id}`,
+        { token }
+      );
+      expect(fruitRes.status).toBe(200);
+      expect(fruitRes.data).toMatchObject({
+        open_cents: 200,
+        reimbursed_cents: 0,
+        total_cents: 200,
+        open_count: 1,
+        receipt_count: 1,
+      });
+
+      // member_lunch_statistics & lunch_totals count only the derived €8,00 lunch
+      const memberStatsRes = await freshPb.api(
+        `/api/collections/member_lunch_statistics/records/${mAnna.id}`,
+        { token }
+      );
+      expect(memberStatsRes.status).toBe(200);
+      expect(memberStatsRes.data).toMatchObject({
+        times_paid: 1,
+        total_lunch_paid_cents: 800,
+        lunch_participations: 1,
+        total_lunch_share_cents: 400,
+        avg_lunch_cost_cents: 400,
+      });
+
+      const totalsRes = await freshPb.api("/api/collections/lunch_totals/records/overall", {
+        token,
+      });
+      expect(totalsRes.status).toBe(200);
+      expect(totalsRes.data).toMatchObject({
+        total_lunch_runs: 1,
+        total_lunch_cents: 800,
+        total_participations: 2,
+        avg_cost_per_participant_cents: 400,
+      });
+    } finally {
+      await freshPb.stop();
+    }
+  });
+
+  test("rejects fruit_cents > total_cents, missing or non-positive total_cents, and legacy lunch_cents payloads on POST", async () => {
+    // 1. fruit_cents > total_cents rejected with clear Dutch error
+    const fruitExceedsTotal = await pb.api("/api/trektrack/receipts", {
+      method: "POST",
+      token: bramToken,
+      body: {
+        date: "2026-12-05",
+        payer: anna.id,
+        total_cents: 500,
+        fruit_cents: 800,
+        participants: [anna.id],
+      },
+    });
+    expect(fruitExceedsTotal.status).toBe(400);
+    expect(String(fruitExceedsTotal.data?.message || "")).toContain("fruitbedrag");
+
+    // 2. Omitted total_cents even when fruit_cents > 0 rejected
+    const missingTotal = await pb.api("/api/trektrack/receipts", {
+      method: "POST",
+      token: bramToken,
+      body: {
+        date: "2026-12-05",
+        payer: anna.id,
+        fruit_cents: 500,
+        participants: [],
+      },
+    });
+    expect(missingTotal.status).toBe(400);
+
+    // 3. total_cents = 0 with fruit_cents > 0 rejected
+    const zeroTotalWithFruit = await pb.api("/api/trektrack/receipts", {
+      method: "POST",
+      token: bramToken,
+      body: {
+        date: "2026-12-05",
+        payer: anna.id,
+        total_cents: 0,
+        fruit_cents: 500,
+        participants: [],
+      },
+    });
+    expect(zeroTotalWithFruit.status).toBe(400);
+
+    // 4. Legacy lunch_cents alone rejected with 400 mentioning lunch_cents
+    const legacyOnly = await pb.api("/api/trektrack/receipts", {
+      method: "POST",
+      token: bramToken,
+      body: {
+        date: "2026-12-05",
+        payer: anna.id,
+        lunch_cents: 1000,
+        fruit_cents: 200,
+        participants: [anna.id, bram.id],
+      },
+    });
+    expect(legacyOnly.status).toBe(400);
+    expect(String(legacyOnly.data?.message || "")).toContain("lunch_cents");
+
+    // 5. Legacy lunch_cents sent alongside total_cents also rejected with 400
+    const legacyWithTotal = await pb.api("/api/trektrack/receipts", {
+      method: "POST",
+      token: bramToken,
+      body: {
+        date: "2026-12-05",
+        payer: anna.id,
+        total_cents: 1200,
+        lunch_cents: 1000,
+        fruit_cents: 200,
+        participants: [anna.id, bram.id],
+      },
+    });
+    expect(legacyWithTotal.status).toBe(400);
+    expect(String(legacyWithTotal.data?.message || "")).toContain("lunch_cents");
   });
 });

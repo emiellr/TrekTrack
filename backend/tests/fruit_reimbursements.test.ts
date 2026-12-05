@@ -57,7 +57,7 @@ describe("Fruit reimbursements monthly summary view and status transitions", () 
       body: {
         date: "2026-11-05",
         payer: bram.id,
-        lunch_cents: 800,
+        total_cents: 1150,
         fruit_cents: 350,
         note: "Appels",
         participants: [anna.id, bram.id],
@@ -71,7 +71,7 @@ describe("Fruit reimbursements monthly summary view and status transitions", () 
       body: {
         date: "2026-11-20",
         payer: bram.id,
-        lunch_cents: 0,
+        total_cents: 200,
         fruit_cents: 200,
         note: "Bananen",
         participants: [],
@@ -94,7 +94,7 @@ describe("Fruit reimbursements monthly summary view and status transitions", () 
       body: {
         date: "2026-11-12",
         payer: clara.id,
-        lunch_cents: 1200,
+        total_cents: 1200,
         fruit_cents: 0,
         note: "Alleen lunch",
         participants: [anna.id, clara.id],
@@ -109,7 +109,7 @@ describe("Fruit reimbursements monthly summary view and status transitions", () 
       body: {
         date: "2026-12-01",
         payer: anna.id,
-        lunch_cents: 1000,
+        total_cents: 1425,
         fruit_cents: 425,
         note: "Peren",
         participants: [anna.id, bram.id],
@@ -123,7 +123,7 @@ describe("Fruit reimbursements monthly summary view and status transitions", () 
       body: {
         date: "2026-12-03",
         payer: bram.id,
-        lunch_cents: 0,
+        total_cents: 500,
         fruit_cents: 500,
         note: "Mandarijnen",
         participants: [],
@@ -137,7 +137,7 @@ describe("Fruit reimbursements monthly summary view and status transitions", () 
       body: {
         date: "2026-12-02",
         payer: archivedMember.id,
-        lunch_cents: 0,
+        total_cents: 610,
         fruit_cents: 610,
         note: "Laatste fruit",
         participants: [],
@@ -277,7 +277,7 @@ describe("Fruit reimbursements monthly summary view and status transitions", () 
           body: {
             date: "2026-12-01",
             payer: member.id,
-            lunch_cents: 600,
+            total_cents: 900,
             fruit_cents: 300,
             note: "Appels 1",
             participants: [admin.id, member.id],
@@ -292,7 +292,7 @@ describe("Fruit reimbursements monthly summary view and status transitions", () 
           body: {
             date: "2026-12-05",
             payer: member.id,
-            lunch_cents: 0,
+            total_cents: 450,
             fruit_cents: 450,
             note: "Bananen 2",
             participants: [],
@@ -307,7 +307,7 @@ describe("Fruit reimbursements monthly summary view and status transitions", () 
           body: {
             date: "2026-12-10",
             payer: member.id,
-            lunch_cents: 0,
+            total_cents: 250,
             fruit_cents: 250,
             note: "Druiven 3",
             participants: [],
@@ -322,7 +322,7 @@ describe("Fruit reimbursements monthly summary view and status transitions", () 
           body: {
             date: "2026-12-06",
             payer: member.id,
-            lunch_cents: 800,
+            total_cents: 800,
             fruit_cents: 0,
             note: "Broodjes",
             participants: [admin.id, member.id],
@@ -337,7 +337,7 @@ describe("Fruit reimbursements monthly summary view and status transitions", () 
           body: {
             date: "2026-11-28",
             payer: member.id,
-            lunch_cents: 0,
+            total_cents: 500,
             fruit_cents: 500,
             note: "November fruit",
             participants: [],
@@ -352,7 +352,7 @@ describe("Fruit reimbursements monthly summary view and status transitions", () 
           body: {
             date: "2026-12-04",
             payer: other.id,
-            lunch_cents: 0,
+            total_cents: 400,
             fruit_cents: 400,
             note: "Clara fruit",
             participants: [],

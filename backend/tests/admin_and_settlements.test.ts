@@ -217,7 +217,7 @@ describe("Admin member management, archiving, and settlements", () => {
       const token = (await freshPb.authMember("adm@mett.nl", "Password123!")).token;
 
       // Record two receipts first:
-      // 1) Anna pays €10,00 for Anna & Bram -> Anna +500, Bram -500
+      // 1) Anna pays €13,00 total (€3,00 fruit -> €10,00 derived lunch) for Anna & Bram -> Anna +500, Bram -500
       // 2) Bram pays €6,00 for Anna & Bram -> Anna +200, Bram -200
       const r1 = await freshPb.api("/api/trektrack/receipts", {
         method: "POST",
@@ -225,7 +225,7 @@ describe("Admin member management, archiving, and settlements", () => {
         body: {
           date: "2026-12-01",
           payer: mAdmin.id,
-          lunch_cents: 1000,
+          total_cents: 1300,
           fruit_cents: 300,
           participants: [mAdmin.id, mBram.id],
         },
@@ -238,7 +238,7 @@ describe("Admin member management, archiving, and settlements", () => {
         body: {
           date: "2026-12-02",
           payer: mBram.id,
-          lunch_cents: 600,
+          total_cents: 600,
           fruit_cents: 0,
           participants: [mAdmin.id, mBram.id],
         },
@@ -441,14 +441,14 @@ describe("Admin member management, archiving, and settlements", () => {
       expect(demoteRes.status).toBe(200);
       expect(demoteRes.data.role).toBe("member");
 
-      // Record a receipt where Daan pays €10,00 for Daan and Bram (+500 Daan, -500 Bram)
+      // Record a receipt where Daan pays €12,50 total (€2,50 fruit -> €10,00 derived lunch) for Daan and Bram (+500 Daan, -500 Bram)
       const receiptRes = await freshPb.api("/api/trektrack/receipts", {
         method: "POST",
         token: mToken,
         body: {
           date: "2026-12-02",
           payer: daan.id,
-          lunch_cents: 1000,
+          total_cents: 1250,
           fruit_cents: 250,
           participants: [daan.id, mRegular.id],
         },
@@ -472,7 +472,7 @@ describe("Admin member management, archiving, and settlements", () => {
         body: {
           date: "2026-12-03",
           payer: daan.id,
-          lunch_cents: 500,
+          total_cents: 500,
           participants: [mRegular.id],
         },
       });
@@ -485,7 +485,7 @@ describe("Admin member management, archiving, and settlements", () => {
         body: {
           date: "2026-12-03",
           payer: mAdmin.id,
-          lunch_cents: 500,
+          total_cents: 500,
           participants: [mAdmin.id, daan.id],
         },
       });
@@ -497,7 +497,8 @@ describe("Admin member management, archiving, and settlements", () => {
       });
       expect(histReceipt.status).toBe(200);
       expect(histReceipt.data.payer).toBe(daan.id);
-      expect(histReceipt.data.lunch_cents).toBe(1000);
+      expect(histReceipt.data.total_cents).toBe(1250);
+      expect(histReceipt.data.lunch_cents).toBeUndefined();
       expect(histReceipt.data.fruit_cents).toBe(250);
 
       // Active member_balances excludes Daan, full member_balances preserves Daan (+500)
@@ -554,7 +555,7 @@ describe("Admin member management, archiving, and settlements", () => {
         body: {
           date: "2026-12-04",
           payer: daan.id,
-          lunch_cents: 400,
+          total_cents: 400,
           participants: [daan.id, mRegular.id],
         },
       });

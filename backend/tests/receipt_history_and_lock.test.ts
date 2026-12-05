@@ -49,14 +49,14 @@ describe("Receipt editing, deletion, audit fields, and reimbursement lock", () =
   });
 
   test("any member can edit an open receipt, recalculating shares and member_balances while preserving created_by and updating updated_by", async () => {
-    // Bram creates a €12,00 receipt paid by Anna for Anna, Bram, Clara (€4,00 each)
+    // Bram creates a €15,00 total (€3,00 fruit -> €12,00 derived lunch) receipt paid by Anna for Anna, Bram, Clara (€4,00 each)
     const createRes = await pb.api("/api/trektrack/receipts", {
       method: "POST",
       token: bramToken,
       body: {
         date: "2026-12-03",
         payer: anna.id,
-        lunch_cents: 1200,
+        total_cents: 1500,
         fruit_cents: 300,
         note: "Originele notitie",
         participants: [anna.id, bram.id, clara.id],
@@ -68,14 +68,14 @@ describe("Receipt editing, deletion, audit fields, and reimbursement lock", () =
     expect(createRes.data.receipt.updated_by).toBe(bram.id);
 
     // Clara (another non-admin Member) edits the open receipt:
-    // Payer changes to Bram, lunch becomes €10,00 for Bram and Clara (€5,00 each), fruit becomes €4,50
+    // Payer changes to Bram, total becomes €14,50 with €4,50 fruit (-> €10,00 derived lunch) for Bram and Clara (€5,00 each)
     const patchRes = await pb.api(`/api/trektrack/receipts/${receiptId}`, {
       method: "PATCH",
       token: claraToken,
       body: {
         date: "2026-12-04",
         payer: bram.id,
-        lunch_cents: 1000,
+        total_cents: 1450,
         fruit_cents: 450,
         note: "Aangepaste notitie",
         participants: [bram.id, clara.id],
@@ -86,7 +86,8 @@ describe("Receipt editing, deletion, audit fields, and reimbursement lock", () =
     expect(patchRes.data.receipt.id).toBe(receiptId);
     expect(patchRes.data.receipt.date.startsWith("2026-12-04")).toBe(true);
     expect(patchRes.data.receipt.payer).toBe(bram.id);
-    expect(patchRes.data.receipt.lunch_cents).toBe(1000);
+    expect(patchRes.data.receipt.total_cents).toBe(1450);
+    expect(patchRes.data.receipt.lunch_cents).toBeUndefined();
     expect(patchRes.data.receipt.fruit_cents).toBe(450);
     expect(patchRes.data.receipt.fruit_status).toBe("open");
     expect(patchRes.data.receipt.note).toBe("Aangepaste notitie");
@@ -145,7 +146,7 @@ describe("Receipt editing, deletion, audit fields, and reimbursement lock", () =
         body: {
           date: "2026-12-03",
           payer: m1.id,
-          lunch_cents: 1200,
+          total_cents: 1450,
           fruit_cents: 250,
           participants: [m1.id, m2.id, m3.id],
         },
@@ -214,7 +215,7 @@ describe("Receipt editing, deletion, audit fields, and reimbursement lock", () =
         body: {
           date: "2026-12-03",
           payer: member.id,
-          lunch_cents: 800,
+          total_cents: 1300,
           fruit_cents: 500,
           note: "Fruit en brood",
           participants: [admin.id, member.id],
@@ -243,7 +244,7 @@ describe("Receipt editing, deletion, audit fields, and reimbursement lock", () =
       });
       expect(adminMark.status).toBe(200);
       expect(adminMark.data.receipt.fruit_status).toBe("reimbursed");
-      expect(adminMark.data.receipt.lunch_cents).toBe(800);
+      expect(adminMark.data.receipt.total_cents).toBe(1300);
       expect(adminMark.data.receipt.fruit_cents).toBe(500);
       expect(adminMark.data.receipt.created_by).toBe(member.id);
       expect(adminMark.data.receipt.updated_by).toBe(admin.id);
@@ -265,17 +266,18 @@ describe("Receipt editing, deletion, audit fields, and reimbursement lock", () =
       });
       expect(lockedDelete.status).toBe(403);
 
-      // Admin CAN edit the reimbursed receipt (and recalculate balances)
+      // Admin CAN edit the reimbursed receipt (partial PATCH total_cents 1500 with stored fruit_cents 500 -> €10,00 derived lunch)
       const adminEdit = await freshPb.api(`/api/trektrack/receipts/${receiptId}`, {
         method: "PATCH",
         token: adminTok,
         body: {
-          lunch_cents: 1000,
+          total_cents: 1500,
           note: "Gecorrigeerd door beheerder",
         },
       });
       expect(adminEdit.status).toBe(200);
-      expect(adminEdit.data.receipt.lunch_cents).toBe(1000);
+      expect(adminEdit.data.receipt.total_cents).toBe(1500);
+      expect(adminEdit.data.receipt.fruit_cents).toBe(500);
       expect(adminEdit.data.receipt.fruit_status).toBe("reimbursed");
       expect(adminEdit.data.receipt.note).toBe("Gecorrigeerd door beheerder");
       expect(adminEdit.data.receipt.created_by).toBe(member.id);
@@ -318,7 +320,7 @@ describe("Receipt editing, deletion, audit fields, and reimbursement lock", () =
       body: {
         date: "2026-11-15",
         payer: clara.id,
-        lunch_cents: 900,
+        total_cents: 900,
         fruit_cents: 0,
         note: "November lunch",
         participants: [
@@ -385,5 +387,157 @@ describe("Receipt editing, deletion, audit fields, and reimbursement lock", () =
     const novReceipt = listRes.data.items.find((r: any) => r.id === receiptId);
     expect(novReceipt).toBeDefined();
     expect(novReceipt.expand.receipt_participants_via_receipt).toHaveLength(2);
+  });
+
+  test("partial PATCH updates preserve omitted total_cents or fruit_cents, enforce fruit <= total and Personal Extra <= derived Lunch Total, and reject legacy lunch_cents", async () => {
+    const freshPb = await startTestPocketBase();
+    try {
+      const mAdmin = await freshPb.seedMember({
+        email: "padmin@mett.nl",
+        password: "Password123!",
+        name: "Anna",
+        role: "admin",
+      });
+      const mBram = await freshPb.seedMember({
+        email: "pbram@mett.nl",
+        password: "Password123!",
+        name: "Bram",
+        role: "member",
+      });
+      const adminTok = (await freshPb.authMember("padmin@mett.nl", "Password123!")).token;
+      const bramTok = (await freshPb.authMember("pbram@mett.nl", "Password123!")).token;
+
+      // Start with €10,00 total, €2,00 fruit -> €8,00 derived lunch, Anna €2,00 extra -> Shared Pool €6,00 -> Anna €5,00, Bram €3,00
+      const createRes = await freshPb.api("/api/trektrack/receipts", {
+        method: "POST",
+        token: bramTok,
+        body: {
+          date: "2026-12-05",
+          payer: mAdmin.id,
+          total_cents: 1000,
+          fruit_cents: 200,
+          participants: [
+            { member: mAdmin.id, personal_extra_cents: 200 },
+            { member: mBram.id, personal_extra_cents: 0 },
+          ],
+        },
+      });
+      expect(createRes.status).toBe(201);
+      const receiptId = createRes.data.receipt.id;
+
+      // 1. Partial PATCH updating only total_cents (1000 -> 1400, fruit stays 200 -> derived lunch 1200)
+      // Shared Pool = 1200 - 200 = 1000 -> Anna 700, Bram 500
+      const patchTotalOnly = await freshPb.api(`/api/trektrack/receipts/${receiptId}`, {
+        method: "PATCH",
+        token: bramTok,
+        body: { total_cents: 1400 },
+      });
+      expect(patchTotalOnly.status).toBe(200);
+      expect(patchTotalOnly.data.receipt.total_cents).toBe(1400);
+      expect(patchTotalOnly.data.receipt.fruit_cents).toBe(200);
+      expect(patchTotalOnly.data.receipt.lunch_cents).toBeUndefined();
+      const sharesAfterTotal = new Map<string, number>(
+        patchTotalOnly.data.participants.map((p: any) => [p.member, p.share_cents])
+      );
+      expect(sharesAfterTotal.get(mAdmin.id)).toBe(700);
+      expect(sharesAfterTotal.get(mBram.id)).toBe(500);
+
+      // 2. Partial PATCH updating only fruit_cents (200 -> 600, total stays 1400 -> derived lunch 800)
+      // Shared Pool = 800 - 200 = 600 -> Anna 500, Bram 300
+      const patchFruitOnly = await freshPb.api(`/api/trektrack/receipts/${receiptId}`, {
+        method: "PATCH",
+        token: bramTok,
+        body: { fruit_cents: 600 },
+      });
+      expect(patchFruitOnly.status).toBe(200);
+      expect(patchFruitOnly.data.receipt.total_cents).toBe(1400);
+      expect(patchFruitOnly.data.receipt.fruit_cents).toBe(600);
+      const sharesAfterFruit = new Map<string, number>(
+        patchFruitOnly.data.participants.map((p: any) => [p.member, p.share_cents])
+      );
+      expect(sharesAfterFruit.get(mAdmin.id)).toBe(500);
+      expect(sharesAfterFruit.get(mBram.id)).toBe(300);
+
+      // 3. Reject partial PATCH causing fruit_cents > stored total_cents
+      const fruitTooHigh = await freshPb.api(`/api/trektrack/receipts/${receiptId}`, {
+        method: "PATCH",
+        token: bramTok,
+        body: { fruit_cents: 1500 },
+      });
+      expect(fruitTooHigh.status).toBe(400);
+
+      // 4. Reject partial PATCH causing stored fruit_cents > new total_cents
+      const totalTooLow = await freshPb.api(`/api/trektrack/receipts/${receiptId}`, {
+        method: "PATCH",
+        token: bramTok,
+        body: { total_cents: 500 },
+      });
+      expect(totalTooLow.status).toBe(400);
+
+      // 5. Reject partial PATCH where existing personal_extra_cents (200) exceeds new derived lunch (100)
+      const extrasExceedNewLunch = await freshPb.api(`/api/trektrack/receipts/${receiptId}`, {
+        method: "PATCH",
+        token: bramTok,
+        body: { fruit_cents: 1300 },
+      });
+      expect(extrasExceedNewLunch.status).toBe(400);
+
+      // 6. Reject partial PATCH sending legacy lunch_cents
+      const legacyPatch = await freshPb.api(`/api/trektrack/receipts/${receiptId}`, {
+        method: "PATCH",
+        token: bramTok,
+        body: { lunch_cents: 800 },
+      });
+      expect(legacyPatch.status).toBe(400);
+      expect(String(legacyPatch.data?.message || "")).toContain("lunch_cents");
+
+      // 7. Partial PATCH converting to fruit-only (fruit_cents == total_cents) after clearing extras clears participants & balances
+      const toFruitOnly = await freshPb.api(`/api/trektrack/receipts/${receiptId}`, {
+        method: "PATCH",
+        token: bramTok,
+        body: {
+          fruit_cents: 1400,
+          participants: [mAdmin.id, mBram.id],
+        },
+      });
+      expect(toFruitOnly.status).toBe(200);
+      expect(toFruitOnly.data.receipt.total_cents).toBe(1400);
+      expect(toFruitOnly.data.receipt.fruit_cents).toBe(1400);
+      expect(toFruitOnly.data.participants).toEqual([]);
+
+      const balFruitOnly = await freshPb.api(
+        "/api/collections/member_balances/records?sort=name",
+        { token: bramTok }
+      );
+      expect(balFruitOnly.data.items.map((m: any) => [m.name, m.balance_cents])).toEqual([
+        ["Anna", 0],
+        ["Bram", 0],
+      ]);
+
+      // 8. Partial PATCH raising total_cents on a fruit-only receipt without providing participants -> 400
+      const fruitToLunchNoParticipants = await freshPb.api(`/api/trektrack/receipts/${receiptId}`, {
+        method: "PATCH",
+        token: bramTok,
+        body: { total_cents: 2000 },
+      });
+      expect(fruitToLunchNoParticipants.status).toBe(400);
+
+      // 9. Lock check (403) still takes precedence over legacy lunch_cents (400) for non-admin
+      const markReimbursed = await freshPb.api(`/api/trektrack/receipts/${receiptId}`, {
+        method: "PATCH",
+        token: adminTok,
+        body: { fruit_status: "reimbursed" },
+      });
+      expect(markReimbursed.status).toBe(200);
+
+      const lockedLegacyPatch = await freshPb.api(`/api/trektrack/receipts/${receiptId}`, {
+        method: "PATCH",
+        token: bramTok,
+        body: { lunch_cents: 500 },
+      });
+      expect(lockedLegacyPatch.status).toBe(403);
+    } finally {
+      await freshPb.stop();
+    }
   });
 });
