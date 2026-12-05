@@ -179,14 +179,20 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
     if (_currentMember == null) {
       throw const AuthException('Niet ingelogd.');
     }
-    if (input.lunchCents < 0 || input.fruitCents < 0) {
+    if (input.totalCents < 0 || input.fruitCents < 0) {
       throw const ReceiptException('Bedragen mogen niet negatief zijn.');
     }
-    if (input.lunchCents == 0 && input.fruitCents == 0) {
+    if (input.totalCents <= 0) {
       throw const ReceiptException(
-        'Vul een lunchbedrag of fruitbedrag groter dan € 0,00 in.',
+        'Vul een totaalbedrag groter dan € 0,00 in.',
       );
     }
+    if (input.fruitCents > input.totalCents) {
+      throw const ReceiptException(
+        'Het fruitbedrag mag niet hoger zijn dan het totaalbedrag.',
+      );
+    }
+    final lunchCents = input.totalCents - input.fruitCents;
 
     final payerIndex = _members.indexWhere((m) => m.id == input.payerId);
     if (payerIndex == -1 || _members[payerIndex].archived) {
@@ -215,7 +221,7 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
     }
 
     final split = calculateLunchSplit(
-      lunchCents: input.lunchCents,
+      lunchCents: lunchCents,
       participantIds: uniqueIds,
       personalExtrasByMemberId: input.personalExtrasByMemberId,
     );
@@ -257,13 +263,13 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
 
     final participants = _participantsFromSplit(
       receiptId: receiptId,
-      lunchCents: input.lunchCents,
+      lunchCents: lunchCents,
       split: split,
     );
 
     // Apply Lunch Balance delta (+lunchCents for payer, -shareCents for participants; fruit excluded).
     _members[payerIndex] = _members[payerIndex].copyWith(
-      balanceCents: _members[payerIndex].balanceCents + input.lunchCents,
+      balanceCents: _members[payerIndex].balanceCents + lunchCents,
     );
     for (final p in participants) {
       final idx = _members.indexWhere((m) => m.id == p.memberId);
@@ -284,7 +290,7 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
       id: receiptId,
       date: input.date,
       payerId: input.payerId,
-      lunchCents: input.lunchCents,
+      totalCents: input.totalCents,
       fruitCents: input.fruitCents,
       fruitStatus: ReceiptFruitStatus.open,
       photo: photoName,
@@ -367,14 +373,20 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
       );
     }
 
-    if (input.lunchCents < 0 || input.fruitCents < 0) {
+    if (input.totalCents < 0 || input.fruitCents < 0) {
       throw const ReceiptException('Bedragen mogen niet negatief zijn.');
     }
-    if (input.lunchCents == 0 && input.fruitCents == 0) {
+    if (input.totalCents <= 0) {
       throw const ReceiptException(
-        'Vul een lunchbedrag of fruitbedrag groter dan € 0,00 in.',
+        'Vul een totaalbedrag groter dan € 0,00 in.',
       );
     }
+    if (input.fruitCents > input.totalCents) {
+      throw const ReceiptException(
+        'Het fruitbedrag mag niet hoger zijn dan het totaalbedrag.',
+      );
+    }
+    final lunchCents = input.totalCents - input.fruitCents;
 
     final allowedArchivedIds = <String>{
       existing.payerId,
@@ -403,14 +415,14 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
     }
 
     final split = calculateLunchSplit(
-      lunchCents: input.lunchCents,
+      lunchCents: lunchCents,
       participantIds: uniqueIds,
       personalExtrasByMemberId: input.personalExtrasByMemberId,
     );
 
     final participants = _participantsFromSplit(
       receiptId: id,
-      lunchCents: input.lunchCents,
+      lunchCents: lunchCents,
       split: split,
     );
 
@@ -433,7 +445,7 @@ class InMemoryTrekTrackRepository implements TrekTrackRepository {
       id: existing.id,
       date: input.date,
       payerId: input.payerId,
-      lunchCents: input.lunchCents,
+      totalCents: input.totalCents,
       fruitCents: input.fruitCents,
       fruitStatus: nextFruitStatus,
       photo: existing.photo,

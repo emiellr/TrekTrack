@@ -53,6 +53,16 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Nieuw bonnetje'), findsOneWidget);
+      expect(find.text('Totaalbedrag'), findsOneWidget);
+      expect(
+        find.textContaining('volledige bedrag'),
+        findsOneWidget,
+      );
+      expect(find.text('Fruitbedrag (optioneel)'), findsOneWidget);
+      expect(
+        find.textContaining('afgetrokken'),
+        findsOneWidget,
+      );
 
       // Select Anna as Payer (on behalf of another Member while logged in as Bram)
       await tester.tap(find.byKey(const Key('receipt-payer-dropdown')));
@@ -66,8 +76,9 @@ void main() {
       await tester.tap(find.byKey(const Key('participant-chip-m3')));
       await tester.pumpAndSettle();
 
-      // Enter €10,00 lunch (comma decimal) and €5.50 fruit (dot decimal) + note
-      await tester.enterText(find.byKey(const Key('receipt-lunch-input')), '10,00');
+      // Enter €15,50 Receipt Total (comma decimal) and €5.50 Fruit Total (dot decimal) + note
+      // Derived Lunch Total = €15,50 − €5,50 = €10,00
+      await tester.enterText(find.byKey(const Key('receipt-total-input')), '15,50');
       await tester.enterText(find.byKey(const Key('receipt-fruit-input')), '5.50');
       await tester.enterText(
         find.byKey(const Key('receipt-note-input')),
@@ -94,12 +105,91 @@ void main() {
       expect(bramY, lessThan(claraY));
       expect(claraY, lessThan(annaY));
 
-      // Verify recorded receipt details (including excluded fruit cents & note)
+      // Verify recorded receipt details (totalCents, fruitCents, derived lunchCents & note)
       expect(repo.receipts, hasLength(1));
       expect(repo.receipts.first.payerId, anna.id);
-      expect(repo.receipts.first.lunchCents, 1000);
+      expect(repo.receipts.first.totalCents, 1550);
       expect(repo.receipts.first.fruitCents, 550);
+      expect(repo.receipts.first.lunchCents, 1000);
       expect(repo.receipts.first.note, 'Albert Heijn lunch + fruit');
+    },
+  );
+
+  testWidgets(
+    'automatically deducts €2,00 Fruit Total from €10,00 Receipt Total in live preview and Dashboard Lunch Balances',
+    (tester) async {
+      final repo = InMemoryTrekTrackRepository(
+        members: [anna, bram, clara],
+        initialSession: anna,
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [trekTrackRepositoryProvider.overrideWithValue(repo)],
+          child: const TrekTrackApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('new-receipt-button')));
+      await tester.pumpAndSettle();
+
+      // Enter €10,00 Totaalbedrag and €2,00 Fruitbedrag -> derived €8,00 Lunchbedrag
+      await tester.enterText(find.byKey(const Key('receipt-total-input')), '10,00');
+      await tester.enterText(find.byKey(const Key('receipt-fruit-input')), '2,00');
+      await tester.pumpAndSettle();
+
+      // Live derived Lunchbedrag breakdown visible immediately
+      expect(find.byKey(const Key('derived-lunch-summary')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('derived-lunch-summary')),
+          matching: find.text('Lunchbedrag: € 8,00 (totaal € 10,00 − fruit € 2,00)'),
+        ),
+        findsOneWidget,
+      );
+
+      // Select Anna and Bram -> live split preview divides €8,00 (€4,00 each), NOT €10,00
+      await tester.tap(find.byKey(const Key('participant-chip-m1')));
+      await tester.tap(find.byKey(const Key('participant-chip-m2')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('shared-pool-summary')),
+          matching: find.textContaining('€ 8,00'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('participant-share-m1')),
+          matching: find.text('€ 4,00'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('participant-share-m2')),
+          matching: find.text('€ 4,00'),
+        ),
+        findsOneWidget,
+      );
+
+      // Submit and check Dashboard balances reflect €8,00 lunch (Anna +€4,00, Bram -€4,00, Clara €0,00)
+      await tester.ensureVisible(find.byKey(const Key('receipt-submit')));
+      await tester.tap(find.byKey(const Key('receipt-submit')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Lunchbalans'), findsOneWidget);
+      expect(find.text('€ 4,00'), findsOneWidget);
+      expect(find.text('-€ 4,00'), findsOneWidget);
+      expect(find.text('€ 0,00'), findsOneWidget);
+
+      expect(repo.receipts, hasLength(1));
+      expect(repo.receipts.first.totalCents, 1000);
+      expect(repo.receipts.first.fruitCents, 200);
+      expect(repo.receipts.first.lunchCents, 800);
     },
   );
 
@@ -130,8 +220,8 @@ void main() {
       expect(find.byKey(const Key('receipt-error')), findsOneWidget);
       expect(repo.receipts, isEmpty);
 
-      // 2. Lunch Total > 0 with zero Participants -> rejected
-      await tester.enterText(find.byKey(const Key('receipt-lunch-input')), '12,50');
+      // 2. Derived Lunch Total > 0 with zero Participants -> rejected
+      await tester.enterText(find.byKey(const Key('receipt-total-input')), '12,50');
       await tester.ensureVisible(find.byKey(const Key('receipt-submit')));
       await tester.tap(find.byKey(const Key('receipt-submit')));
       await tester.pumpAndSettle();
@@ -142,8 +232,27 @@ void main() {
       );
       expect(repo.receipts, isEmpty);
 
-      // 3. More than 2 decimal places -> rejected
-      await tester.enterText(find.byKey(const Key('receipt-lunch-input')), '12,345');
+      // 3. Fruitbedrag > Totaalbedrag -> rejected with clear Dutch message
+      await tester.enterText(find.byKey(const Key('receipt-total-input')), '5,00');
+      await tester.enterText(find.byKey(const Key('receipt-fruit-input')), '8,00');
+      await tester.ensureVisible(find.byKey(const Key('receipt-submit')));
+      await tester.tap(find.byKey(const Key('receipt-submit')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('receipt-error')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('receipt-error')),
+          matching: find.textContaining('hoger'),
+          matchRoot: true,
+        ),
+        findsOneWidget,
+      );
+      expect(repo.receipts, isEmpty);
+
+      // 4. More than 2 decimal places -> rejected
+      await tester.enterText(find.byKey(const Key('receipt-fruit-input')), '');
+      await tester.enterText(find.byKey(const Key('receipt-total-input')), '12,345');
       await tester.ensureVisible(find.byKey(const Key('receipt-submit')));
       await tester.tap(find.byKey(const Key('receipt-submit')));
       await tester.pumpAndSettle();
@@ -172,13 +281,13 @@ void main() {
       // Initially everyone is at € 0,00
       expect(find.text('€ 0,00'), findsNWidgets(3));
 
-      // First external receipt arrives (Clara pays €15,00 for Anna, Bram, Clara -> -500, -500, +1000)
+      // First external receipt arrives (Clara pays €19,00 total incl. €4,00 fruit -> €15,00 lunch for Anna, Bram, Clara -> -500, -500, +1000)
       await repo.createReceipt(
         CreateReceiptInput(
           date: DateTime(2026, 12, 3),
           payerId: clara.id,
           participantIds: [anna.id, bram.id, clara.id],
-          lunchCents: 1500,
+          totalCents: 1900,
           fruitCents: 400,
         ),
       );
@@ -197,7 +306,7 @@ void main() {
           date: DateTime(2026, 12, 4),
           payerId: anna.id,
           participantIds: [anna.id, bram.id],
-          lunchCents: 1200,
+          totalCents: 1200,
         ),
       );
       await tester.pumpAndSettle();

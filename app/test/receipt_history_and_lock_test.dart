@@ -44,7 +44,7 @@ void main() {
           date: DateTime(2026, 11, 15),
           payerId: anna.id,
           participantIds: [anna.id, bram.id],
-          lunchCents: 1000,
+          totalCents: 1000,
           note: 'November broodjes',
         ),
       );
@@ -53,7 +53,7 @@ void main() {
           date: DateTime(2026, 12, 2),
           payerId: bram.id,
           participantIds: [anna.id, bram.id, clara.id],
-          lunchCents: 1500,
+          totalCents: 1900,
           fruitCents: 400,
           note: 'December vroeg',
         ),
@@ -63,7 +63,7 @@ void main() {
           date: DateTime(2026, 12, 5),
           payerId: anna.id,
           participantIds: [anna.id, clara.id],
-          lunchCents: 800,
+          totalCents: 800,
           note: 'December laat',
         ),
       );
@@ -131,7 +131,7 @@ void main() {
           date: DateTime(2026, 12, 6),
           payerId: clara.id,
           participantIds: [anna.id, bram.id, clara.id],
-          lunchCents: 900,
+          totalCents: 900,
           note: 'Realtime bonnetje',
         ),
       );
@@ -153,7 +153,7 @@ void main() {
         id: 'r1',
         date: DateTime(2026, 12, 3),
         payerId: anna.id,
-        lunchCents: 1200,
+        totalCents: 1650,
         fruitCents: 450,
         fruitStatus: ReceiptFruitStatus.open,
         note: 'Broodjes en appels',
@@ -193,18 +193,71 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Open History and tap the receipt
+      // Open History and verify compact row continues displaying Lunch and Fruit amounts
       await tester.tap(find.text('Geschiedenis'));
       await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('receipt-tile-r1')),
+          matching: find.text('Lunch € 12,00'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('receipt-tile-r1')),
+          matching: find.text('Fruit € 4,50'),
+        ),
+        findsOneWidget,
+      );
 
       await tester.tap(find.byKey(const Key('receipt-tile-r1')));
       await tester.pumpAndSettle();
 
-      // Verify full breakdown on Receipt Detail screen
+      // Verify full breakdown on Receipt Detail screen with Totaalbedrag above Lunchtotaal and Fruittotaal
       expect(find.text('03-12-2026'), findsOneWidget);
       expect(find.text('Anna Admin'), findsWidgets);
-      expect(find.text('€ 12,00'), findsOneWidget);
-      expect(find.text('€ 4,50'), findsOneWidget);
+      expect(find.byKey(const Key('receipt-detail-total')), findsOneWidget);
+      expect(find.byKey(const Key('receipt-detail-lunch')), findsOneWidget);
+      expect(find.byKey(const Key('receipt-detail-fruit')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('receipt-detail-total')),
+          matching: find.text('Totaalbedrag'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('receipt-detail-total')),
+          matching: find.text('€ 16,50'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('receipt-detail-lunch')),
+          matching: find.text('€ 12,00'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('receipt-detail-fruit')),
+          matching: find.text('€ 4,50'),
+        ),
+        findsOneWidget,
+      );
+      final totalY =
+          tester.getTopLeft(find.byKey(const Key('receipt-detail-total'))).dy;
+      final lunchY =
+          tester.getTopLeft(find.byKey(const Key('receipt-detail-lunch'))).dy;
+      final fruitY =
+          tester.getTopLeft(find.byKey(const Key('receipt-detail-fruit'))).dy;
+      expect(totalY, lessThan(lunchY));
+      expect(lunchY, lessThan(fruitY));
+
       expect(find.text('Open'), findsOneWidget);
       expect(find.text('Broodjes en appels'), findsOneWidget);
       expect(find.text('€ 7,00'), findsOneWidget);
@@ -229,10 +282,20 @@ void main() {
 
       expect(find.text('Bonnetje bewerken'), findsOneWidget);
 
-      // Change lunch total to € 10,00 and note to 'Gecorrigeerde lunch'
+      // Edit mode pre-fills Totaalbedrag with totalCents (16,50) and Fruitbedrag with fruitCents (4,50)
+      final totalField = tester.widget<TextField>(
+        find.byKey(const Key('receipt-total-input')),
+      );
+      final fruitField = tester.widget<TextField>(
+        find.byKey(const Key('receipt-fruit-input')),
+      );
+      expect(totalField.controller?.text, '16,50');
+      expect(fruitField.controller?.text, '4,50');
+
+      // Change Receipt Total to € 14,50 (with € 4,50 fruit -> derived Lunch Total € 10,00)
       await tester.enterText(
-        find.byKey(const Key('receipt-lunch-input')),
-        '10,00',
+        find.byKey(const Key('receipt-total-input')),
+        '14,50',
       );
       await tester.enterText(
         find.byKey(const Key('receipt-note-input')),
@@ -247,7 +310,20 @@ void main() {
 
       // Back on Detail screen with updated values & audit info:
       // created_by preserved (Bram Bakker), updated_by now Clara Copier
-      expect(find.text('€ 10,00'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('receipt-detail-total')),
+          matching: find.text('€ 14,50'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('receipt-detail-lunch')),
+          matching: find.text('€ 10,00'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Gecorrigeerde lunch'), findsOneWidget);
       expect(
         find.descendant(
@@ -293,7 +369,7 @@ void main() {
           date: DateTime(2026, 12, 3),
           payerId: anna.id,
           participantIds: [anna.id, bram.id],
-          lunchCents: 1000,
+          totalCents: 1000,
           note: 'Te verwijderen bon',
         ),
       );
@@ -337,7 +413,7 @@ void main() {
         id: 'r_reimb',
         date: DateTime(2026, 12, 1),
         payerId: bram.id,
-        lunchCents: 1000,
+        totalCents: 1600,
         fruitCents: 600,
         fruitStatus: ReceiptFruitStatus.reimbursed,
         note: 'Al vergoede fruitbon',
@@ -402,7 +478,7 @@ void main() {
         id: 'r_reimb_admin',
         date: DateTime(2026, 12, 1),
         payerId: bram.id,
-        lunchCents: 1000,
+        totalCents: 1600,
         fruitCents: 600,
         fruitStatus: ReceiptFruitStatus.reimbursed,
         note: 'Al vergoede fruitbon',
@@ -455,15 +531,15 @@ void main() {
       expect(find.byKey(const Key('receipt-edit-button')), findsOneWidget);
       expect(find.byKey(const Key('receipt-delete-button')), findsOneWidget);
 
-      // Admin edits the reimbursed receipt: changes lunch to € 12,00 and sets fruit status back to Open
+      // Admin edits the reimbursed receipt: changes Receipt Total to € 18,00 (with € 6,00 fruit -> € 12,00 lunch) and sets fruit status back to Open
       await tester.ensureVisible(find.byKey(const Key('receipt-edit-button')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('receipt-edit-button')));
       await tester.pumpAndSettle();
 
       await tester.enterText(
-        find.byKey(const Key('receipt-lunch-input')),
-        '12,00',
+        find.byKey(const Key('receipt-total-input')),
+        '18,00',
       );
       await tester.ensureVisible(
         find.byKey(const Key('receipt-fruit-status-dropdown')),
@@ -479,8 +555,21 @@ void main() {
       await tester.tap(find.byKey(const Key('receipt-submit')));
       await tester.pumpAndSettle();
 
-      // Detail screen shows updated € 12,00 and Open status
-      expect(find.text('€ 12,00'), findsOneWidget);
+      // Detail screen shows updated € 18,00 total, € 12,00 lunch, and Open status
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('receipt-detail-total')),
+          matching: find.text('€ 18,00'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('receipt-detail-lunch')),
+          matching: find.text('€ 12,00'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Open'), findsOneWidget);
       expect(find.text('Bonnetje bijgewerkt.'), findsOneWidget);
 
@@ -508,7 +597,7 @@ void main() {
         id: 'r_items',
         date: DateTime(2026, 12, 4),
         payerId: anna.id,
-        lunchCents: 950,
+        totalCents: 1300,
         fruitCents: 350,
         fruitStatus: ReceiptFruitStatus.open,
         note: 'Met artikelen',

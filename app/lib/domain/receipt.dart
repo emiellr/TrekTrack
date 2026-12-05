@@ -134,7 +134,7 @@ class Receipt {
     required this.id,
     required this.date,
     required this.payerId,
-    required this.lunchCents,
+    required this.totalCents,
     required this.fruitCents,
     required this.fruitStatus,
     required this.note,
@@ -151,7 +151,7 @@ class Receipt {
   final String id;
   final DateTime date;
   final String payerId;
-  final int lunchCents;
+  final int totalCents;
   final int fruitCents;
   final ReceiptFruitStatus fruitStatus;
   final String photo;
@@ -163,6 +163,9 @@ class Receipt {
   final String updatedBy;
   final List<ReceiptParticipant> participants;
   final List<ReceiptItem> items;
+
+  /// Derived Lunch Total (`Receipt Total − Fruit Total`).
+  int get lunchCents => totalCents - fruitCents;
 
   bool get hasPhoto => photo.isNotEmpty || photoUrl.isNotEmpty;
 
@@ -180,7 +183,7 @@ class Receipt {
     String? id,
     DateTime? date,
     String? payerId,
-    int? lunchCents,
+    int? totalCents,
     int? fruitCents,
     ReceiptFruitStatus? fruitStatus,
     String? photo,
@@ -197,7 +200,7 @@ class Receipt {
       id: id ?? this.id,
       date: date ?? this.date,
       payerId: payerId ?? this.payerId,
-      lunchCents: lunchCents ?? this.lunchCents,
+      totalCents: totalCents ?? this.totalCents,
       fruitCents: fruitCents ?? this.fruitCents,
       fruitStatus: fruitStatus ?? this.fruitStatus,
       photo: photo ?? this.photo,
@@ -218,7 +221,7 @@ class CreateReceiptInput {
     required this.date,
     required this.payerId,
     required this.participantIds,
-    required this.lunchCents,
+    required this.totalCents,
     this.fruitCents = 0,
     this.note = '',
     this.personalExtrasByMemberId = const {},
@@ -231,7 +234,7 @@ class CreateReceiptInput {
   final DateTime date;
   final String payerId;
   final List<String> participantIds;
-  final int lunchCents;
+  final int totalCents;
   final int fruitCents;
   final String note;
   final Map<String, int> personalExtrasByMemberId;
@@ -371,7 +374,7 @@ class UpdateReceiptInput {
     required this.participantIds,
     this.personalExtrasByMemberId = const {},
     this.items,
-    required this.lunchCents,
+    required this.totalCents,
     this.fruitCents = 0,
     this.fruitStatus,
     this.note = '',
@@ -382,7 +385,7 @@ class UpdateReceiptInput {
   final List<String> participantIds;
   final Map<String, int> personalExtrasByMemberId;
   final List<CreateReceiptItemInput>? items;
-  final int lunchCents;
+  final int totalCents;
   final int fruitCents;
   final ReceiptFruitStatus? fruitStatus;
   final String note;

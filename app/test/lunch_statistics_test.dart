@@ -105,7 +105,7 @@ void main() {
 
       await pumpApp(tester, repo);
 
-      // Add lunch Receipt 1 via the UI: Anna pays €15,00 lunch + €6,00 fruit for Anna, Bram, Clara
+      // Add lunch Receipt 1 via the UI: Anna pays €21,00 total incl. €6,00 fruit (= €15,00 derived lunch) for Anna, Bram, Clara
       await tester.tap(find.byKey(const Key('new-receipt-button')));
       await tester.pumpAndSettle();
 
@@ -115,8 +115,8 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(
-        find.byKey(const Key('receipt-lunch-input')),
-        '15,00',
+        find.byKey(const Key('receipt-total-input')),
+        '21,00',
       );
       await tester.enterText(
         find.byKey(const Key('receipt-fruit-input')),
@@ -152,13 +152,13 @@ void main() {
         findsOneWidget,
       );
 
-      // Add a fruit-only Receipt (Bram pays €0 lunch + €14,50 fruit) -> must NOT change stats
+      // Add a fruit-only Receipt (Bram pays €14,50 total, €14,50 fruit -> €0 lunch) -> must NOT change stats
       await repo.createReceipt(
         CreateReceiptInput(
           date: DateTime(2026, 12, 2),
           payerId: bram.id,
           participantIds: const [],
-          lunchCents: 0,
+          totalCents: 1450,
           fruitCents: 1450,
         ),
       );
@@ -197,7 +197,7 @@ void main() {
           payerId: clara.id,
           participantIds: [bram.id, clara.id],
           personalExtrasByMemberId: {bram.id: 200},
-          lunchCents: 1200,
+          totalCents: 1200,
         ),
       );
       await tester.pumpAndSettle();
@@ -248,7 +248,7 @@ void main() {
           date: DateTime(2026, 12, 3),
           payerId: clara.id,
           participantIds: [anna.id, clara.id],
-          lunchCents: 1000,
+          totalCents: 1000,
         ),
       );
       // Archive Clara

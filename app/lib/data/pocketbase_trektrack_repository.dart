@@ -143,7 +143,7 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
       final body = <String, dynamic>{
         'date': _formatApiDate(input.date),
         'payer': input.payerId,
-        'lunch_cents': input.lunchCents,
+        'total_cents': input.totalCents,
         'fruit_cents': input.fruitCents,
         'note': input.note.trim(),
         'source': input.source.toApi(),
@@ -242,7 +242,7 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
       final body = <String, dynamic>{
         'date': _formatApiDate(input.date),
         'payer': input.payerId,
-        'lunch_cents': input.lunchCents,
+        'total_cents': input.totalCents,
         'fruit_cents': input.fruitCents,
         'note': input.note.trim(),
         'participants': [
@@ -623,7 +623,7 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
       id: receiptJson['id'] as String? ?? '',
       date: parsedDate,
       payerId: receiptJson['payer'] as String? ?? '',
-      lunchCents: (receiptJson['lunch_cents'] as num?)?.toInt() ?? 0,
+      totalCents: (receiptJson['total_cents'] as num?)?.toInt() ?? 0,
       fruitCents: (receiptJson['fruit_cents'] as num?)?.toInt() ?? 0,
       fruitStatus: ReceiptFruitStatus.fromApi(
         receiptJson['fruit_status'] as String? ?? 'open',
@@ -688,7 +688,7 @@ class PocketBaseTrekTrackRepository implements TrekTrackRepository {
       id: record.id,
       date: parsedDate,
       payerId: record.getStringValue('payer'),
-      lunchCents: record.getIntValue('lunch_cents'),
+      totalCents: record.getIntValue('total_cents'),
       fruitCents: record.getIntValue('fruit_cents'),
       fruitStatus: ReceiptFruitStatus.fromApi(
         record.getStringValue('fruit_status'),

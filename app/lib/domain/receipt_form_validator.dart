@@ -18,10 +18,89 @@ class ReceiptItemRawInput {
   final String? assignedToId;
 }
 
+class ResolvedReceiptAmounts {
+  const ResolvedReceiptAmounts({
+    required this.totalCents,
+    required this.fruitCents,
+    required this.totalIsExplicit,
+  });
+
+  final int totalCents;
+  final int fruitCents;
+  final bool totalIsExplicit;
+
+  int get lunchCents => totalCents - fruitCents;
+
+  bool get isFruitOnly => lunchCents == 0 && fruitCents > 0;
+}
+
+/// Parses and resolves the form's `Totaalbedrag` and `Fruitbedrag (optioneel)`
+/// inputs using a single canonical set of rules shared by live display, split
+/// preview, and form submission:
+/// - Blank `Totaalbedrag` + positive `Fruitbedrag` normalizes to fruit-only
+///   (`totalCents = fruitCents`, `lunchCents = 0`).
+/// - Explicit `Totaalbedrag` (including `0,00`) with `Fruitbedrag > Totaalbedrag`
+///   is rejected.
+({ResolvedReceiptAmounts? amounts, String? error}) resolveReceiptAmounts({
+  required String totalRaw,
+  required String fruitRaw,
+}) {
+  final trimmedTotal = totalRaw.trim();
+  final trimmedFruit = fruitRaw.trim();
+
+  int? parsedTotal;
+  if (trimmedTotal.isNotEmpty) {
+    parsedTotal = parseEuroToCents(trimmedTotal);
+    if (parsedTotal == null) {
+      return (
+        amounts: null,
+        error: 'Vul een geldig niet-negatief totaalbedrag in (bijv. 12,50).',
+      );
+    }
+  }
+
+  final fruitCents = trimmedFruit.isEmpty ? 0 : parseEuroToCents(trimmedFruit);
+  if (fruitCents == null) {
+    return (
+      amounts: null,
+      error: 'Vul een geldig niet-negatief fruitbedrag in (bijv. 4,50).',
+    );
+  }
+
+  if (parsedTotal == null) {
+    // Blank Totaalbedrag: normalize positive Fruitbedrag to fruit-only total.
+    return (
+      amounts: ResolvedReceiptAmounts(
+        totalCents: fruitCents,
+        fruitCents: fruitCents,
+        totalIsExplicit: false,
+      ),
+      error: null,
+    );
+  }
+
+  if (fruitCents > parsedTotal) {
+    return (
+      amounts: null,
+      error:
+          'Het fruitbedrag (${formatEuro(fruitCents)}) mag niet hoger zijn dan het totaalbedrag (${formatEuro(parsedTotal)}).',
+    );
+  }
+
+  return (
+    amounts: ResolvedReceiptAmounts(
+      totalCents: parsedTotal,
+      fruitCents: fruitCents,
+      totalIsExplicit: true,
+    ),
+    error: null,
+  );
+}
+
 class ValidatedReceiptForm {
   const ValidatedReceiptForm({
     required this.payerId,
-    required this.lunchCents,
+    required this.totalCents,
     required this.fruitCents,
     required this.participantIds,
     required this.personalExtras,
@@ -30,12 +109,14 @@ class ValidatedReceiptForm {
   });
 
   final String payerId;
-  final int lunchCents;
+  final int totalCents;
   final int fruitCents;
   final List<String> participantIds;
   final Map<String, int> personalExtras;
   final List<CreateReceiptItemInput> items;
   final String note;
+
+  int get lunchCents => totalCents - fruitCents;
 }
 
 ({Map<String, int>? extras, String? error}) parsePersonalExtrasInputs({
@@ -63,28 +144,35 @@ class ValidatedReceiptForm {
   return (extras: extras, error: null);
 }
 
-({LunchSplitPreview? preview, String? warning}) computeReceiptSplitPreview({
-  required String lunchRaw,
+({LunchSplitPreview? preview, String? warning, ResolvedReceiptAmounts? amounts})
+    computeReceiptSplitPreview({
+  required String totalRaw,
+  required String fruitRaw,
   required Set<String> participantIds,
   required String Function(String memberId) rawExtraFor,
 }) {
-  final trimmedLunch = lunchRaw.trim();
-  final lunchCents = trimmedLunch.isEmpty ? 0 : parseEuroToCents(trimmedLunch);
+  final resolved = resolveReceiptAmounts(
+    totalRaw: totalRaw,
+    fruitRaw: fruitRaw,
+  );
+  final amounts = resolved.amounts;
+  if (amounts == null) {
+    return (
+      preview: null,
+      warning: resolved.error,
+      amounts: null,
+    );
+  }
+
   final parsedExtras = parsePersonalExtrasInputs(
     participantIds: participantIds,
     rawValueFor: rawExtraFor,
   );
-
-  if (lunchCents == null) {
-    return (
-      preview: null,
-      warning: 'Vul een geldig lunchbedrag in voor de verdeling.',
-    );
-  }
   if (parsedExtras.error != null) {
-    return (preview: null, warning: parsedExtras.error);
+    return (preview: null, warning: parsedExtras.error, amounts: amounts);
   }
 
+  final lunchCents = amounts.lunchCents;
   final extras = parsedExtras.extras ?? const <String, int>{};
   final totalExtras = extras.values.fold<int>(0, (sum, v) => sum + v);
   if (totalExtras > lunchCents) {
@@ -92,6 +180,7 @@ class ValidatedReceiptForm {
       preview: null,
       warning:
           "Persoonlijke extra's (${formatEuro(totalExtras)}) zijn hoger dan het lunchbedrag (${formatEuro(lunchCents)}).",
+      amounts: amounts,
     );
   }
 
@@ -102,13 +191,14 @@ class ValidatedReceiptForm {
       personalExtrasByMemberId: extras,
     ),
     warning: null,
+    amounts: amounts,
   );
 }
 
 ({ValidatedReceiptForm? value, String? error}) validateReceiptForm({
   required String? payerId,
   required List<Member> selectableMembers,
-  required String lunchRaw,
+  required String totalRaw,
   required String fruitRaw,
   required Set<String> selectedParticipantIds,
   required String Function(String memberId) rawExtraFor,
@@ -119,32 +209,23 @@ class ValidatedReceiptForm {
     return (value: null, error: 'Kies een betaler.');
   }
 
-  final trimmedLunch = lunchRaw.trim();
-  final trimmedFruit = fruitRaw.trim();
+  final resolved = resolveReceiptAmounts(
+    totalRaw: totalRaw,
+    fruitRaw: fruitRaw,
+  );
+  final amounts = resolved.amounts;
+  if (amounts == null) {
+    return (value: null, error: resolved.error);
+  }
 
-  final lunchCents = trimmedLunch.isEmpty ? 0 : parseEuroToCents(trimmedLunch);
-  if (lunchCents == null) {
+  if (amounts.totalCents <= 0) {
     return (
       value: null,
-      error: 'Vul een geldig niet-negatief lunchbedrag in (bijv. 12,50).',
+      error: 'Vul een totaalbedrag of fruitbedrag groter dan € 0,00 in.',
     );
   }
 
-  final fruitCents = trimmedFruit.isEmpty ? 0 : parseEuroToCents(trimmedFruit);
-  if (fruitCents == null) {
-    return (
-      value: null,
-      error: 'Vul een geldig niet-negatief fruitbedrag in (bijv. 4,50).',
-    );
-  }
-
-  if (lunchCents == 0 && fruitCents == 0) {
-    return (
-      value: null,
-      error: 'Vul een lunchbedrag of fruitbedrag groter dan € 0,00 in.',
-    );
-  }
-
+  final lunchCents = amounts.lunchCents;
   if (lunchCents > 0 && selectedParticipantIds.isEmpty) {
     return (
       value: null,
@@ -152,21 +233,24 @@ class ValidatedReceiptForm {
     );
   }
 
-  final parsedExtras = parsePersonalExtrasInputs(
-    participantIds: selectedParticipantIds,
-    rawValueFor: rawExtraFor,
-  );
-  if (parsedExtras.error != null) {
-    return (value: null, error: parsedExtras.error);
-  }
-  final personalExtras = parsedExtras.extras ?? const <String, int>{};
-  final totalExtras = personalExtras.values.fold<int>(0, (sum, v) => sum + v);
-  if (totalExtras > lunchCents) {
-    return (
-      value: null,
-      error:
-          "Persoonlijke extra's mogen samen niet hoger zijn dan het lunchbedrag.",
+  var personalExtras = const <String, int>{};
+  if (lunchCents > 0) {
+    final parsedExtras = parsePersonalExtrasInputs(
+      participantIds: selectedParticipantIds,
+      rawValueFor: rawExtraFor,
     );
+    if (parsedExtras.error != null) {
+      return (value: null, error: parsedExtras.error);
+    }
+    personalExtras = parsedExtras.extras ?? const <String, int>{};
+    final totalExtras = personalExtras.values.fold<int>(0, (sum, v) => sum + v);
+    if (totalExtras > lunchCents) {
+      return (
+        value: null,
+        error:
+            "Persoonlijke extra's mogen samen niet hoger zijn dan het lunchbedrag.",
+      );
+    }
   }
 
   final parsedItems = <CreateReceiptItemInput>[];
@@ -208,11 +292,11 @@ class ValidatedReceiptForm {
   return (
     value: ValidatedReceiptForm(
       payerId: payerId,
-      lunchCents: lunchCents,
-      fruitCents: fruitCents,
+      totalCents: amounts.totalCents,
+      fruitCents: amounts.fruitCents,
       participantIds:
           lunchCents > 0 ? selectedParticipantIds.toList() : const [],
-      personalExtras: personalExtras,
+      personalExtras: lunchCents > 0 ? personalExtras : const {},
       items: parsedItems,
       note: noteRaw.trim(),
     ),

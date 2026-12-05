@@ -31,7 +31,7 @@ class NewReceiptScreen extends ConsumerStatefulWidget {
 }
 
 class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
-  final _lunchController = TextEditingController();
+  final _totalController = TextEditingController();
   final _fruitController = TextEditingController();
   final _noteController = TextEditingController();
 
@@ -62,7 +62,7 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
   @override
   void initState() {
     super.initState();
-    _lunchController.addListener(_onAmountsChanged);
+    _totalController.addListener(_onAmountsChanged);
     _fruitController.addListener(_onAmountsChanged);
   }
 
@@ -70,11 +70,11 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
     setState(() {});
   }
 
-  int get _parsedLunchCents {
-    final raw = _lunchController.text.trim();
-    if (raw.isEmpty) return 0;
-    return parseEuroToCents(raw) ?? 0;
-  }
+  ({ResolvedReceiptAmounts? amounts, String? error}) get _resolvedAmounts =>
+      resolveReceiptAmounts(
+        totalRaw: _totalController.text,
+        fruitRaw: _fruitController.text,
+      );
 
   int get _parsedFruitCents {
     final raw = _fruitController.text.trim();
@@ -90,7 +90,7 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
   bool get _shouldShowFruitPhotoReminder =>
       _parsedFruitCents > 0 && _selectedPhoto == null && !_hasActiveExistingPhoto;
 
-  bool get _isFruitOnly => _parsedLunchCents == 0 && _parsedFruitCents > 0;
+  bool get _isFruitOnly => _resolvedAmounts.amounts?.isFruitOnly ?? false;
 
   Future<void> _pickPhoto({bool preferCamera = false}) async {
     try {
@@ -127,9 +127,9 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
 
   @override
   void dispose() {
-    _lunchController.removeListener(_onAmountsChanged);
+    _totalController.removeListener(_onAmountsChanged);
     _fruitController.removeListener(_onAmountsChanged);
-    _lunchController.dispose();
+    _totalController.dispose();
     _fruitController.dispose();
     _noteController.dispose();
     for (final controller in _personalExtraControllers.values) {
@@ -163,7 +163,7 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
     if (editingReceipt != null) {
       _selectedDate = editingReceipt.date;
       _selectedPayerId = editingReceipt.payerId;
-      _lunchController.text = _formatCentsForInput(editingReceipt.lunchCents);
+      _totalController.text = _formatCentsForInput(editingReceipt.totalCents);
       _fruitController.text = _formatCentsForInput(editingReceipt.fruitCents);
       _noteController.text = editingReceipt.note;
       _selectedFruitStatus = editingReceipt.fruitStatus;
@@ -242,7 +242,7 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
     final validation = validateReceiptForm(
       payerId: _selectedPayerId,
       selectableMembers: selectableMembers,
-      lunchRaw: _lunchController.text,
+      totalRaw: _totalController.text,
       fruitRaw: _fruitController.text,
       selectedParticipantIds: _selectedParticipantIds,
       rawExtraFor: (memberId) => _personalExtraControllers[memberId]?.text ?? '',
@@ -285,7 +285,7 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
             participantIds: validated.participantIds,
             personalExtrasByMemberId: validated.personalExtras,
             items: validated.items,
-            lunchCents: validated.lunchCents,
+            totalCents: validated.totalCents,
             fruitCents: validated.fruitCents,
             fruitStatus: isAdmin ? _selectedFruitStatus : null,
             note: validated.note,
@@ -315,7 +315,7 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
             date: _selectedDate,
             payerId: validated.payerId,
             participantIds: validated.participantIds,
-            lunchCents: validated.lunchCents,
+            totalCents: validated.totalCents,
             fruitCents: validated.fruitCents,
             note: validated.note,
             personalExtrasByMemberId: validated.personalExtras,
@@ -541,10 +541,10 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
                       },
               ),
               const SizedBox(height: 16),
-              // Lunch Total input
+              // Receipt Total input
               TextField(
-                key: const Key('receipt-lunch-input'),
-                controller: _lunchController,
+                key: const Key('receipt-total-input'),
+                controller: _totalController,
                 enabled: !_isSubmitting,
                 onChanged: (_) => setState(() {}),
                 keyboardType:
@@ -553,9 +553,12 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9.,€ ]')),
                 ],
                 decoration: const InputDecoration(
-                  labelText: 'Lunchbedrag',
+                  labelText: 'Totaalbedrag',
                   hintText: '0,00',
                   prefixText: '€ ',
+                  helperText:
+                      'Het volledige bedrag op de kassabon, inclusief eventueel kantoorfruit.',
+                  helperMaxLines: 2,
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -575,9 +578,65 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
                   hintText: '0,00',
                   prefixText: '€ ',
                   helperText:
-                      'Kantoorfruit telt niet mee voor de lunchbalans.',
+                      'Wordt automatisch afgetrokken van het totaalbedrag en telt niet mee voor de lunchbalans.',
+                  helperMaxLines: 2,
                   border: OutlineInputBorder(),
                 ),
+              ),
+              Builder(
+                builder: (_) {
+                  final resolved = _resolvedAmounts;
+                  final amounts = resolved.amounts;
+                  if (amounts == null && resolved.error != null) {
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Container(
+                        key: const Key('derived-lunch-summary'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.errorContainer,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          resolved.error!,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onErrorContainer,
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+                  if (amounts == null || amounts.totalCents <= 0) {
+                    return const SizedBox.shrink();
+                  }
+                  final summaryText = amounts.fruitCents > 0
+                      ? 'Lunchbedrag: ${formatEuro(amounts.lunchCents)} (totaal ${formatEuro(amounts.totalCents)} − fruit ${formatEuro(amounts.fruitCents)})'
+                      : 'Lunchbedrag: ${formatEuro(amounts.lunchCents)}';
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Container(
+                      key: const Key('derived-lunch-summary'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.secondaryContainer,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        summaryText,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSecondaryContainer,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
               if (widget.isEditMode && isAdmin) ...[
                 const SizedBox(height: 16),
@@ -686,12 +745,13 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
                     ),
                 ],
               ),
-              if (_selectedParticipantIds.isNotEmpty) ...[
+              if (_selectedParticipantIds.isNotEmpty && !_isFruitOnly) ...[
                 const SizedBox(height: 16),
                 Builder(
                   builder: (_) {
                     final splitResult = computeReceiptSplitPreview(
-                      lunchRaw: _lunchController.text,
+                      totalRaw: _totalController.text,
+                      fruitRaw: _fruitController.text,
                       participantIds: _selectedParticipantIds,
                       rawExtraFor: (memberId) =>
                           _personalExtraControllers[memberId]?.text ?? '',
@@ -705,6 +765,8 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
                       enabled: !_isSubmitting,
                       extraControllerFor: _extraControllerFor,
                       onExtraChanged: () => setState(() {}),
+                      totalCents: splitResult.amounts?.totalCents ?? 0,
+                      fruitCents: splitResult.amounts?.fruitCents ?? 0,
                     );
                   },
                 ),
