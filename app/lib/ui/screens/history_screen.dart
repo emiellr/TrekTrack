@@ -11,6 +11,7 @@ import '../../domain/settlement.dart';
 import '../../state/providers.dart';
 import '../../theme/app_theme.dart';
 import '../shell/editorial_layout.dart';
+import '../widgets/editorial_illustrations.dart';
 import '../widgets/settlements_list_section.dart';
 
 class HistoryScreen extends ConsumerStatefulWidget {
@@ -86,7 +87,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              FilledButton.tonal(
+              OutlinedButton(
                 onPressed: () {
                   ref.invalidate(receiptsProvider);
                   ref.invalidate(settlementsProvider);
@@ -152,9 +153,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       child: InputDecorator(
                         decoration: const InputDecoration(
                           labelText: 'Maand',
-                          border: OutlineInputBorder(),
                           contentPadding: EdgeInsets.symmetric(
-                            horizontal: 12,
+                            horizontal: 14,
                             vertical: 4,
                           ),
                         ),
@@ -163,6 +163,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                             key: const Key('history-month-filter'),
                             isExpanded: true,
                             value: activeMonth,
+                            dropdownColor: palette.surface,
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.inputRadius,
+                            ),
+                            iconEnabledColor: palette.inkMuted,
+                            style: theme.textTheme.bodyMedium,
                             items: [
                               const DropdownMenuItem<MonthKey?>(
                                 value: null,
@@ -188,9 +194,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       child: InputDecorator(
                         decoration: const InputDecoration(
                           labelText: 'Betaler',
-                          border: OutlineInputBorder(),
                           contentPadding: EdgeInsets.symmetric(
-                            horizontal: 12,
+                            horizontal: 14,
                             vertical: 4,
                           ),
                         ),
@@ -199,6 +204,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                             key: const Key('history-payer-filter'),
                             isExpanded: true,
                             value: activePayerId,
+                            dropdownColor: palette.surface,
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.inputRadius,
+                            ),
+                            iconEnabledColor: palette.inkMuted,
+                            style: theme.textTheme.bodyMedium,
                             items: [
                               const DropdownMenuItem<String?>(
                                 value: null,
@@ -222,35 +233,41 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     if (hasFilters)
                       TextButton.icon(
                         key: const Key('history-clear-filters'),
+                        style: AppButtonStyles.text(context),
                         onPressed: () {
                           setState(() {
                             _selectedMonth = null;
                             _selectedPayerId = null;
                           });
                         },
-                        icon: const Icon(Icons.clear),
+                        icon: const Icon(Icons.clear, size: 18),
                         label: const Text('Filters wissen'),
                       ),
                   ],
                 ),
                 const SizedBox(height: 16),
                 if (allReceipts.isEmpty && allSettlements.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 48),
-                    child: Center(
-                      child: Text('Nog geen bonnetjes vastgelegd.'),
-                    ),
+                  const EditorialEmptyState(
+                    key: Key('history-empty-state'),
+                    illustration: EditorialIllustrationKind.emptyReceipts,
+                    title: 'Nog geen bonnetjes vastgelegd.',
+                    subtitle:
+                        'Leg een eerste lunch- of fruitbonnetje vast om de geschiedenis te vullen.',
                   )
                 else ...[
                   if (allReceipts.isNotEmpty) ...[
                     if (filteredReceipts.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 24),
-                        child: Center(
-                          child: Text(
-                            'Geen bonnetjes gevonden voor deze filters.',
-                          ),
+                      const EditorialEmptyState(
+                        key: Key('history-filtered-empty-state'),
+                        illustration: EditorialIllustrationKind.emptyReceipts,
+                        illustrationSize: 100,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 24,
                         ),
+                        title: 'Geen bonnetjes gevonden voor deze filters.',
+                        subtitle:
+                            'Pas de maand- of betalerfilter aan of wis alle filters.',
                       )
                     else
                       for (final receipt in filteredReceipts)
@@ -304,7 +321,30 @@ class _ReceiptHistoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.editorialPalette;
     final isReimbursed = receipt.fruitStatus == ReceiptFruitStatus.reimbursed;
+    final isFruitOnly = receipt.lunchCents == 0 && receipt.fruitCents > 0;
+
+    final Color medallionBg;
+    final Color medallionBorder;
+    final Color medallionFg;
+    final IconData medallionIcon;
+    if (isReimbursed) {
+      medallionBg = palette.positive.surface;
+      medallionBorder = palette.positive.mid;
+      medallionFg = palette.positive.ink;
+      medallionIcon = Icons.lock_outline;
+    } else if (isFruitOnly) {
+      medallionBg = palette.amber.surface;
+      medallionBorder = palette.amber.mid;
+      medallionFg = palette.amber.ink;
+      medallionIcon = Icons.apple_outlined;
+    } else {
+      medallionBg = palette.warmCream;
+      medallionBorder = palette.borderWarm;
+      medallionFg = palette.ink;
+      medallionIcon = Icons.receipt_long_outlined;
+    }
 
     final subtitleParts = <String>[
       formattedDate,
@@ -318,22 +358,25 @@ class _ReceiptHistoryCard extends StatelessWidget {
     return Card(
       key: Key('receipt-tile-${receipt.id}'),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              CircleAvatar(
-                backgroundColor: isReimbursed
-                    ? theme.colorScheme.secondaryContainer
-                    : theme.colorScheme.primaryContainer,
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: medallionBg,
+                  border: Border.all(color: medallionBorder, width: 1),
+                ),
                 child: Icon(
-                  isReimbursed ? Icons.lock_outline : Icons.receipt_long_outlined,
-                  color: isReimbursed
-                      ? theme.colorScheme.onSecondaryContainer
-                      : theme.colorScheme.onPrimaryContainer,
+                  medallionIcon,
+                  size: 20,
+                  color: medallionFg,
                 ),
               ),
               const SizedBox(width: 14),
@@ -343,39 +386,47 @@ class _ReceiptHistoryCard extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Expanded(
+                        Flexible(
                           child: Text(
                             payerName,
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w600,
+                              color: palette.ink,
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        if (isReimbursed)
+                        if (isReimbursed) ...[
+                          const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
+                              horizontal: 10,
+                              vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: theme.colorScheme.secondaryContainer,
-                              borderRadius: BorderRadius.circular(12),
+                              color: palette.positive.surface,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: palette.positive.mid,
+                                width: 1,
+                              ),
                             ),
                             child: Text(
                               'Vergoed',
                               style: theme.textTheme.labelSmall?.copyWith(
-                                color: theme.colorScheme.onSecondaryContainer,
+                                color: palette.positive.ink,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
+                        ],
                       ],
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 3),
                     Text(
                       subtitleParts.join(' • '),
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: palette.inkMuted,
                       ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -390,16 +441,21 @@ class _ReceiptHistoryCard extends StatelessWidget {
                   if (receipt.lunchCents > 0)
                     Text(
                       'Lunch ${formatEuro(receipt.lunchCents)}',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
+                      style: AppTypography.tabularCurrency(
+                        theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: palette.ink,
+                        ),
                       ),
                     ),
                   if (receipt.fruitCents > 0)
                     Text(
                       'Fruit ${formatEuro(receipt.fruitCents)}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.tertiary,
-                        fontWeight: FontWeight.w500,
+                      style: AppTypography.tabularCurrency(
+                        theme.textTheme.bodySmall?.copyWith(
+                          color: palette.amber.ink,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                 ],
