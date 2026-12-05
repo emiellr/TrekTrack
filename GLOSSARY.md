@@ -29,11 +29,15 @@ _Avoid_: Deleted user, inactive account
 ### Receipts & Costs
 
 **Receipt**:
-A record of a single grocery purchase with a Payer, a Lunch Total, an optional Fruit Total, and (when lunch costs apply) Participants.
+A record of a single grocery purchase with a Payer, a Receipt Total, an optional Fruit Total, a derived Lunch Total, and (when lunch costs apply) Participants.
 _Avoid_: Ticket, bill, expense, order
 
+**Receipt Total**:
+The full amount paid at the store on a Receipt, equal to the Lunch Total plus any Fruit Total.
+_Avoid_: Grand total, grocery total, full total
+
 **Lunch Total**:
-The portion of a Receipt spent on lunch, which is credited to the Payer's Lunch Balance and debited across Participants.
+The portion of a Receipt spent on lunch (Receipt Total minus Fruit Total), which is credited to the Payer's Lunch Balance and debited across Participants.
 _Avoid_: Shared cost, grocery total
 
 **Personal Extra**:
