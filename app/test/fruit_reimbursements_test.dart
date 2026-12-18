@@ -618,6 +618,7 @@ void main() {
 
         await tester.pumpWidget(
           ProviderScope(
+            key: UniqueKey(),
             overrides: [
               trekTrackRepositoryProvider.overrideWithValue(repo),
               fileDownloaderProvider.overrideWithValue(
@@ -775,6 +776,7 @@ void main() {
 
         await tester.pumpWidget(
           ProviderScope(
+            key: UniqueKey(),
             overrides: [
               trekTrackRepositoryProvider.overrideWithValue(repo),
               fileDownloaderProvider.overrideWithValue(

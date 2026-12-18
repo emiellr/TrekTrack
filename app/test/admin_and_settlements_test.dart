@@ -328,6 +328,7 @@ void main() {
 
         await tester.pumpWidget(
           ProviderScope(
+            key: UniqueKey(),
             overrides: [trekTrackRepositoryProvider.overrideWithValue(repo)],
             child: const TrekTrackApp(),
           ),

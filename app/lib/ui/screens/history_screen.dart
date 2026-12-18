@@ -38,12 +38,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final palette = context.editorialPalette;
     final isDesktop = EditorialLayout.isDesktop(context);
 
-    final members = membersAsync.valueOrNull ?? const <Member>[];
+    final members = membersAsync.value ?? const <Member>[];
     final membersById = <String, Member>{
       for (final m in members) m.id: m,
     };
     final allSettlements =
-        settlementsAsync.valueOrNull ?? const <Settlement>[];
+        settlementsAsync.value ?? const <Settlement>[];
 
     return Scaffold(
       floatingActionButton: isDesktop

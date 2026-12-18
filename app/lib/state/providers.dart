@@ -59,24 +59,28 @@ class AuthState {
   final bool isSubmitting;
 }
 
-class AuthController extends StateNotifier<AuthState> {
-  AuthController(this._repository) : super(const AuthState.loading()) {
-    restoreSession();
+class AuthController extends Notifier<AuthState> {
+  late TrekTrackRepository _repository;
+
+  @override
+  AuthState build() {
+    _repository = ref.watch(trekTrackRepositoryProvider);
+    Future<void>.microtask(restoreSession);
+    return const AuthState.loading();
   }
 
-  final TrekTrackRepository _repository;
-
   Future<void> restoreSession() async {
+    if (!ref.mounted) return;
     try {
       final member = await _repository.restoreSession();
-      if (!mounted) return;
+      if (!ref.mounted) return;
       if (member != null) {
         state = AuthState.authenticated(member);
       } else {
         state = const AuthState.unauthenticated();
       }
     } catch (_) {
-      if (!mounted) return;
+      if (!ref.mounted) return;
       state = const AuthState.unauthenticated();
     }
   }
@@ -91,13 +95,13 @@ class AuthController extends StateNotifier<AuthState> {
         email: email.trim(),
         password: password,
       );
-      if (!mounted) return;
+      if (!ref.mounted) return;
       state = AuthState.authenticated(member);
     } on AuthException catch (e) {
-      if (!mounted) return;
+      if (!ref.mounted) return;
       state = AuthState.unauthenticated(error: e.message);
     } catch (_) {
-      if (!mounted) return;
+      if (!ref.mounted) return;
       state = const AuthState.unauthenticated(
         error: 'Inloggen mislukt. Probeer het opnieuw.',
       );
@@ -106,16 +110,13 @@ class AuthController extends StateNotifier<AuthState> {
 
   Future<void> signOut() async {
     await _repository.signOut();
-    if (!mounted) return;
+    if (!ref.mounted) return;
     state = const AuthState.unauthenticated();
   }
 }
 
 final authStateProvider =
-    StateNotifierProvider<AuthController, AuthState>((ref) {
-  final repository = ref.watch(trekTrackRepositoryProvider);
-  return AuthController(repository);
-});
+    NotifierProvider<AuthController, AuthState>(AuthController.new);
 
 /// Emits a strictly increasing tick whenever backend realtime notifications
 /// arrive (PocketBase SSE on `receipts`) while authenticated; empty when signed out.
@@ -233,10 +234,14 @@ final FutureProvider<LunchStatistics> lunchStatisticsProvider =
   );
 });
 
-class ThemeModeController extends StateNotifier<ThemeMode> {
-  ThemeModeController(this._prefs) : super(_loadInitial(_prefs));
+class ThemeModeController extends Notifier<ThemeMode> {
+  SharedPreferences? _prefs;
 
-  final SharedPreferences? _prefs;
+  @override
+  ThemeMode build() {
+    _prefs = ref.watch(sharedPreferencesProvider);
+    return _loadInitial(_prefs);
+  }
 
   static ThemeMode _loadInitial(SharedPreferences? prefs) {
     final saved = prefs?.getString(_themeModeStorageKey);
@@ -256,7 +261,4 @@ class ThemeModeController extends StateNotifier<ThemeMode> {
 }
 
 final themeModeProvider =
-    StateNotifierProvider<ThemeModeController, ThemeMode>((ref) {
-  final prefs = ref.watch(sharedPreferencesProvider);
-  return ThemeModeController(prefs);
-});
+    NotifierProvider<ThemeModeController, ThemeMode>(ThemeModeController.new);

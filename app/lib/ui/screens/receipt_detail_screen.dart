@@ -130,7 +130,7 @@ class _ReceiptDetailScreenState extends ConsumerState<ReceiptDetailScreen> {
     final palette = context.editorialPalette;
 
     final isAdmin = auth.member?.isAdmin ?? false;
-    final members = membersAsync.valueOrNull ?? const <Member>[];
+    final members = membersAsync.value ?? const <Member>[];
     final membersById = <String, Member>{
       for (final m in members) m.id: m,
     };

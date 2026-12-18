@@ -433,7 +433,7 @@ class _NewReceiptScreenState extends ConsumerState<NewReceiptScreen> {
             if (editingReceiptAsync.hasError) {
               return const Center(child: Text('Kan bonnetje niet laden.'));
             }
-            final editingReceipt = editingReceiptAsync.valueOrNull;
+            final editingReceipt = editingReceiptAsync.value;
             if (editingReceipt == null) {
               return const Center(child: Text('Bonnetje niet gevonden.'));
             }

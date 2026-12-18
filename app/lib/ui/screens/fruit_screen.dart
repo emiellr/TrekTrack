@@ -279,11 +279,11 @@ class _FruitScreenState extends ConsumerState<FruitScreen> {
     final palette = context.editorialPalette;
 
     final isAdmin = auth.member?.isAdmin ?? false;
-    final members = membersAsync.valueOrNull ?? const <Member>[];
+    final members = membersAsync.value ?? const <Member>[];
     final membersById = <String, Member>{
       for (final m in members) m.id: m,
     };
-    final fruitReceipts = receiptsAsync.valueOrNull ?? const <Receipt>[];
+    final fruitReceipts = receiptsAsync.value ?? const <Receipt>[];
     final monthOptions = _monthOptions(month);
 
     return Scaffold(
