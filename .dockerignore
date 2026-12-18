@@ -1,0 +1,4 @@
+# Only send pre-built binaries from dist/ to the Docker build context.
+*
+!dist
+!dist/**
